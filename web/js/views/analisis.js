@@ -1,5 +1,6 @@
 import { escapeHtml, formatIDR, formatDBDate, showAlert } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
+import { db } from '../db/client.js';
 
 const PRESET_STORAGE_KEY = 'kasin_analisis_presets_v1';
 const DEFAULT_CHART_TARGET = 'chart';
@@ -292,10 +293,12 @@ function renderLog() {
     .join('\n\n---\n\n');
 }
 
-function getPresets() {
+const PRESET_SETTING_KEY = 'analisis_presets';
+let presetCache = {};
+
+function parsePresetJson(raw) {
+  if (!raw) return {};
   try {
-    const raw = localStorage.getItem(PRESET_STORAGE_KEY);
-    if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
@@ -303,13 +306,43 @@ function getPresets() {
   }
 }
 
-function savePresets(presets) {
+// Presets live in the PENGATURAN table so .sqlite export/import and Drive sync carry them.
+async function loadPresets() {
   try {
-    localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(presets));
+    const row = await db.queryOne('SELECT nilai FROM PENGATURAN WHERE kunci = ?', [PRESET_SETTING_KEY]);
+    presetCache = parsePresetJson(row?.nilai);
+
+    // One-time move from the old per-browser localStorage key
+    const legacy = parsePresetJson(localStorage.getItem(PRESET_STORAGE_KEY));
+    if (Object.keys(legacy).length > 0) {
+      presetCache = { ...legacy, ...presetCache };
+      await writePresets(presetCache);
+      localStorage.removeItem(PRESET_STORAGE_KEY);
+    }
   } catch (err) {
+    console.error('Failed loading analisis presets:', err);
+    presetCache = {};
+  }
+}
+
+async function writePresets(presets) {
+  await db.run(
+    `INSERT INTO PENGATURAN (kunci, nilai, updated_at) VALUES (?, ?, datetime('now', 'localtime'))
+     ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai, updated_at = excluded.updated_at`,
+    [PRESET_SETTING_KEY, JSON.stringify(presets)]
+  );
+}
+
+function getPresets() {
+  return { ...presetCache };
+}
+
+function savePresets(presets) {
+  presetCache = { ...presets };
+  writePresets(presetCache).catch((err) => {
     console.error('Failed saving analisis presets:', err);
     showAlert(`Gagal menyimpan preset: ${err.message || err}`, 'danger');
-  }
+  });
 }
 
 function refreshPresetSelect(selectedName = '') {
@@ -1404,13 +1437,19 @@ export async function mount(container, _params) {
   container.innerHTML = buildSkeletonHtml();
   initDatePicker();
   bindDynamicChartEvents(signal);
+  await loadPresets();
+  if (!isMounted || signal.aborted) return;
   refreshPresetSelect();
   renderLog();
   registerWebMCPAnalytics();
 
   window.addEventListener(
     'kasin:db-updated',
-    () => {
+    async () => {
+      await loadPresets();
+      if (!isMounted || signal.aborted) return;
+      const selectEl = rootContainer?.querySelector('#preset-select');
+      refreshPresetSelect(selectEl?.value || '');
       refreshData();
     },
     { signal }

@@ -115,7 +115,13 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 
 export const SCHEMA_SQL = SCHEMA_STATEMENTS.join('\n\n');
 
-export const LATEST_SCHEMA_VERSION = 2;
+export const LATEST_SCHEMA_VERSION = 3;
+
+const PENGATURAN_TABLE_SQL = `CREATE TABLE IF NOT EXISTS PENGATURAN (
+  kunci TEXT PRIMARY KEY,
+  nilai TEXT,
+  updated_at TEXT
+);`;
 
 export interface SchemaMigration {
   version: number;
@@ -176,6 +182,13 @@ export const MIGRATIONS: readonly SchemaMigration[] = [
         db.exec('DROP VIEW IF EXISTS REKENING_SALDO;');
         db.exec(REKENING_SALDO_VIEW_SQL);
       }
+    }
+  },
+  {
+    version: 3,
+    name: 'pengaturan_table',
+    up(db: Database): void {
+      db.exec(PENGATURAN_TABLE_SQL);
     }
   }
 ];
