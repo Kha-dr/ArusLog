@@ -1,5 +1,5 @@
 import { db, saveAttachment, readAttachment } from '../db/client.js';
-import { GOOGLE_DRIVE_SCOPE, getGoogleClientId } from '../config.js';
+import { GOOGLE_DRIVE_SCOPE, getGoogleClientId, getAuthRelayUrl } from '../config.js';
 
 const DRIVE_DB_FILENAME = 'kasin.sqlite';
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
@@ -22,6 +22,25 @@ const FULL_SNAPSHOT_DELETE_RE = /DELETE\s+FROM\s+TRANSAKSI/i;
 
 let accessToken = null;
 let tokenExpiresAt = 0;
+let refreshTimer = null;
+let silentRefreshPromise = null;
+
+function clearRefreshTimer() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
+}
+
+function scheduleSilentRefresh(expiresAt) {
+  clearRefreshTimer();
+  if (!getAuthRelayUrl() || !expiresAt) return;
+  const delayMs = Math.max(5000, expiresAt - Date.now() - 60000);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    trySilentRefresh({ syncAfter: false }).catch(() => {});
+  }, delayMs);
+}
 
 function loadSessionToken() {
   try {
@@ -42,6 +61,7 @@ function loadSessionToken() {
 function saveSessionToken(token, expiresAt) {
   accessToken = token;
   tokenExpiresAt = expiresAt;
+  scheduleSilentRefresh(expiresAt);
   try {
     sessionStorage.setItem(SESSION_KEY_TOKEN, token);
     sessionStorage.setItem(SESSION_KEY_EXPIRES_AT, String(expiresAt));
@@ -51,6 +71,7 @@ function saveSessionToken(token, expiresAt) {
 }
 
 function clearSessionToken() {
+  clearRefreshTimer();
   accessToken = null;
   tokenExpiresAt = 0;
   try {
@@ -265,22 +286,80 @@ function buildMultipartBody({ fileId = null, name, mimeType, blobOrBytes }) {
   return { boundary, body };
 }
 
-async function authFetch(url, options = {}) {
-  if (!isSignedIn()) {
-    throw new Error('Belum masuk ke Google Drive.');
+export async function trySilentRefresh({ syncAfter = true } = {}) {
+  if (isSignedIn()) {
+    scheduleSilentRefresh(tokenExpiresAt);
+    return true;
+  }
+  const relayUrl = getAuthRelayUrl();
+  if (!relayUrl || !getUserProfile()) {
+    return false;
+  }
+  if (silentRefreshPromise) {
+    return silentRefreshPromise;
   }
 
-  const headers = new Headers(options.headers || {});
-  headers.set('Authorization', `Bearer ${accessToken}`);
+  silentRefreshPromise = (async () => {
+    try {
+      const res = await fetch(`${relayUrl}/web-auth/refresh`, {
+        method: 'POST',
+        credentials: 'include'
+      });
+      if (!res.ok) {
+        return false;
+      }
+      const data = await res.json();
+      if (!data?.access_token) {
+        return false;
+      }
+      const expiresInSec = Number(data.expires_in) || 3600;
+      saveSessionToken(data.access_token, Date.now() + expiresInSec * 1000);
+      updateStatus('Saved to Drive ✓', 'success');
 
-  const response = await fetch(url, {
-    ...options,
-    headers
-  });
+      if (syncAfter && isOnline()) {
+        await flushPendingDeltas().catch(() => {});
+        await pullIfNewer().catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      silentRefreshPromise = null;
+    }
+  })();
+
+  return silentRefreshPromise;
+}
+
+async function authFetch(url, options = {}) {
+  if (!isSignedIn()) {
+    const refreshed = await trySilentRefresh({ syncAfter: false });
+    if (!refreshed) {
+      throw new Error('Belum masuk ke Google Drive.');
+    }
+  }
+
+  const doFetch = () => {
+    const headers = new Headers(options.headers || {});
+    headers.set('Authorization', `Bearer ${accessToken}`);
+    return fetch(url, {
+      ...options,
+      headers
+    });
+  };
+
+  let response = await doFetch();
 
   if (response.status === 401) {
     clearSessionToken();
-    updateStatus('Local Mode', 'secondary');
+    const refreshed = await trySilentRefresh({ syncAfter: false });
+    if (refreshed) {
+      response = await doFetch();
+    }
+    if (response.status === 401) {
+      clearSessionToken();
+      updateStatus('Local Mode', 'secondary');
+    }
   }
 
   if (!response.ok) {
@@ -361,6 +440,63 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
   }
 
   const oauth2 = typeof google !== 'undefined' ? google?.accounts?.oauth2 : null;
+  const relayUrl = getAuthRelayUrl();
+
+  if (relayUrl && oauth2?.initCodeClient) {
+    return new Promise((resolve, reject) => {
+      const codeClient = oauth2.initCodeClient({
+        client_id: clientId,
+        scope: GOOGLE_DRIVE_SCOPE,
+        ux_mode: 'popup',
+        hint: prompt !== 'select_account' ? getUserProfile()?.email : undefined,
+        callback: async (response) => {
+          if (!response || response.error || !response.code) {
+            const message =
+              response?.error_description ||
+              response?.error ||
+              'Gagal mendapatkan kode otorisasi Google Drive.';
+            reject(new Error(message));
+            return;
+          }
+
+          try {
+            const exchangeRes = await fetch(`${relayUrl}/web-auth/exchange`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ code: response.code })
+            });
+            const data = await exchangeRes.json();
+            if (!exchangeRes.ok || !data?.access_token) {
+              throw new Error(data?.error_description || data?.error || 'Gagal menukar token Google Drive.');
+            }
+
+            const expiresInSec = Number(data.expires_in) || 3600;
+            saveSessionToken(data.access_token, Date.now() + expiresInSec * 1000);
+            updateStatus('Syncing...', 'info');
+            await fetchUserProfile();
+
+            if (skipPull) {
+              const remoteFile = await findFile(DRIVE_DB_FILENAME);
+              resolve({ signedIn: true, remoteFile });
+              return;
+            }
+            const syncResult = await pullIfNewer();
+            resolve(syncResult);
+          } catch (err) {
+            reject(err);
+          }
+        },
+        error_callback: (err) => {
+          const message = err?.message || err?.type || 'Google Sign-In dibatalkan.';
+          reject(new Error(message));
+        }
+      });
+
+      codeClient.requestCode();
+    });
+  }
+
   if (!oauth2?.initTokenClient) {
     return Promise.reject(new Error('Google Identity Services belum dimuat.'));
   }
@@ -419,6 +555,14 @@ export function signOut() {
   const tokenToRevoke = accessToken;
   clearSessionToken();
   removeStorageItem(STORAGE_KEY_USER_PROFILE);
+
+  const relayUrl = getAuthRelayUrl();
+  if (relayUrl) {
+    fetch(`${relayUrl}/web-auth/logout`, {
+      method: 'POST',
+      credentials: 'include'
+    }).catch(() => {});
+  }
 
   if (tokenToRevoke && typeof google !== 'undefined' && google?.accounts?.oauth2?.revoke) {
     try {

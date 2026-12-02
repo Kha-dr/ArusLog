@@ -6,6 +6,7 @@ import { signInGoogleWithProtection } from './sync/guard.js';
 import { registerWebMCP } from './webmcp.js';
 import { initVoice } from './voice.js';
 import { setLoading, showAlert } from './utils.js';
+import { getAuthRelayUrl } from './config.js';
 
 const earlyDbInit = db.init().catch((err) => err);
 
@@ -450,6 +451,8 @@ async function bootstrap() {
   initDriveReconnectPill();
   if (gdrive.isSignedIn()) {
     setDriveStatus('Saved to Drive ✓', 'success');
+  } else if (getAuthRelayUrl() && gdrive.getUserProfile()) {
+    gdrive.trySilentRefresh().catch(() => {});
   }
 
   if (!localStorage.getItem('kasin_onboarded')) {

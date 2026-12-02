@@ -1,4 +1,4 @@
-import { getGoogleClientId, setGoogleClientId } from '../config.js';
+import { getGoogleClientId, setGoogleClientId, getAuthRelayUrl, setAuthRelayUrl } from '../config.js';
 import { escapeHtml, formatDBDate, parseCSVLine, parseFlexibleDate, showAlert } from '../utils.js';
 import { db } from '../db/client.js';
 import {
@@ -417,6 +417,12 @@ function buildHtml(clientId) {
                 <input type="text" id="db-google-client-id" class="form-control db-input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}">
                 <button type="button" id="btn-save-client-id" class="btn db-btn-outline">Simpan</button>
               </div>
+              <label for="db-auth-relay-url" class="form-label small fw-semibold">Token Refresh Relay URL (Opsional)</label>
+              <div class="input-group input-group-sm mb-1">
+                <input type="url" id="db-auth-relay-url" class="form-control db-input" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
+                <button type="button" id="btn-save-auth-relay" class="btn db-btn-outline">Simpan</button>
+              </div>
+              <div class="small text-muted mb-3">Opsional: isi URL Worker Anda agar token Drive diperbarui otomatis tanpa klik ulang setiap 1 jam.</div>
               <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning"><i class="fas fa-compress-alt me-1"></i>Compact Snapshot</button>
             </div>
           </details>
@@ -499,6 +505,16 @@ export async function mount(container, _params) {
     const val = $('#db-google-client-id')?.value.trim() || '';
     setGoogleClientId(val);
     showAlert(val ? 'Google OAuth Client ID disimpan.' : 'Google OAuth Client ID dihapus.', 'success');
+    refreshSyncStatus();
+  });
+  $('#btn-save-auth-relay')?.addEventListener('click', () => {
+    const val = $('#db-auth-relay-url')?.value.trim() || '';
+    if (val && !/^https?:\/\//i.test(val)) {
+      showAlert('URL Relay harus diawali https:// atau http://', 'warning');
+      return;
+    }
+    setAuthRelayUrl(val);
+    showAlert(val ? 'Token Refresh Relay URL disimpan.' : 'Token Refresh Relay URL dihapus.', 'success');
     refreshSyncStatus();
   });
   $('#btn-drive-signin')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {

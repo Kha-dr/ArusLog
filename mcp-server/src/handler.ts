@@ -15,6 +15,12 @@ import {
   MCP_TOOLS,
   SYSTEM_PROMPT_TEXT
 } from './tools.js';
+import {
+  getWebAuthCorsHeaders,
+  handleWebAuthExchange,
+  handleWebAuthLogout,
+  handleWebAuthRefresh
+} from './web-auth.js';
 
 export interface Env extends OAuthEnv {}
 
@@ -263,16 +269,32 @@ async function handleMcpRequest(request: Request, origin: string): Promise<Respo
 }
 
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = url.origin;
+  const path = url.pathname;
+
   if (request.method === 'OPTIONS') {
+    if (path.startsWith('/web-auth/')) {
+      return new Response(null, {
+        status: 204,
+        headers: getWebAuthCorsHeaders(request)
+      });
+    }
     return new Response(null, {
       status: 204,
       headers: CORS_HEADERS
     });
   }
 
-  const url = new URL(request.url);
-  const origin = url.origin;
-  const path = url.pathname;
+  if (request.method === 'POST' && path === '/web-auth/exchange') {
+    return handleWebAuthExchange(request, env);
+  }
+  if (request.method === 'POST' && path === '/web-auth/refresh') {
+    return handleWebAuthRefresh(request, env);
+  }
+  if (request.method === 'POST' && path === '/web-auth/logout') {
+    return handleWebAuthLogout(request);
+  }
 
   if (request.method === 'GET' && path === '/health') {
     return jsonResponse({

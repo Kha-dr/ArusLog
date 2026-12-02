@@ -25,8 +25,10 @@ export const JENIS_UANG = ['Uang Hijau', 'Uang Biru', 'Uang Merah'];
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
 export const DEFAULT_GOOGLE_CLIENT_ID = '';
+export const DEFAULT_AUTH_RELAY_URL = '';
 
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'kasin_google_client_id';
+const AUTH_RELAY_URL_STORAGE_KEY = 'kasin_auth_relay_url';
 
 /**
  * Retrieve the configured Google OAuth Client ID from localStorage,
@@ -52,6 +54,27 @@ export function setGoogleClientId(id) {
       localStorage.setItem(GOOGLE_CLIENT_ID_STORAGE_KEY, trimmed);
     } else {
       localStorage.removeItem(GOOGLE_CLIENT_ID_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+export function getAuthRelayUrl() {
+  try {
+    return (localStorage.getItem(AUTH_RELAY_URL_STORAGE_KEY) || DEFAULT_AUTH_RELAY_URL).replace(/\/+$/, '');
+  } catch {
+    return DEFAULT_AUTH_RELAY_URL.replace(/\/+$/, '');
+  }
+}
+
+export function setAuthRelayUrl(url) {
+  try {
+    const trimmed = typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
+    if (trimmed) {
+      localStorage.setItem(AUTH_RELAY_URL_STORAGE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(AUTH_RELAY_URL_STORAGE_KEY);
     }
   } catch {
     // Ignore storage quota / privacy mode errors
