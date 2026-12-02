@@ -1,4 +1,5 @@
 import { getGoogleClientId, setGoogleClientId, getAuthRelayUrl, setAuthRelayUrl } from '../config.js';
+import { WEBMCP_SYSTEM_PROMPT } from '../webmcp.js';
 import { escapeHtml, formatDBDate, parseCSVLine, parseFlexibleDate, showAlert } from '../utils.js';
 import { db } from '../db/client.js';
 import {
@@ -423,7 +424,10 @@ function buildHtml(clientId) {
                 <button type="button" id="btn-save-auth-relay" class="btn db-btn-outline">Simpan</button>
               </div>
               <div class="small text-muted mb-3">Opsional: isi URL Worker Anda agar token Drive diperbarui otomatis tanpa klik ulang setiap 1 jam.</div>
-              <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning"><i class="fas fa-compress-alt me-1"></i>Compact Snapshot</button>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning"><i class="fas fa-compress-alt me-1"></i>Compact Snapshot</button>
+                <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline"><i class="fas fa-copy me-1"></i>Salin Prompt AI</button>
+              </div>
             </div>
           </details>
         </div>
@@ -533,6 +537,14 @@ export async function mount(container, _params) {
     gdrive.signOut();
     showAlert('Keluar dari Google Drive. Berjalan dalam Mode Lokal.', 'info');
     refreshSyncStatus();
+  });
+  $('#btn-copy-ai-prompt')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(WEBMCP_SYSTEM_PROMPT);
+      showAlert('Prompt AI disalin. Tempel di Gemini Gem atau Claude Project.', 'success');
+    } catch {
+      showAlert('Gagal menyalin otomatis. Izinkan akses clipboard di browser.', 'warning');
+    }
   });
   $('#btn-drive-compact')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
     const res = await gdrive.compactSnapshot();
