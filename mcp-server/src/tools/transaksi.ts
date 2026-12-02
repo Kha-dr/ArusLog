@@ -439,7 +439,8 @@ export const TRANSAKSI_TOOLS: McpToolDefinition[] = [
   a. Panggil "get_rekening" & "get_kelompok" secara fresh pada setiap turn (DILARANG pakai ID dari ingatan/turn sebelumnya).
   b. Susun data transaksi dan TAMPILKAN FORMAT REKAP ke user dalam markdown code block.
   c. TUNGGU KONFIRMASI EKSPLISIT dari user (misal: "oke", "ya", "gas", "simpan", dsb.) atau koreksi dari user. DILARANG bertanya sebelum menampilkan rekap.
-  d. Baru panggil tool "catat_transaksi" ini SETELAH user memberikan konfirmasi persetujuan.
+  d. REKAP KUMULATIF (WAJIB APPEND): Jika sudah ada rekap yang BELUM dikonfirmasi dan user menambah transaksi baru atau mengubah item sebelum konfirmasi: WAJIB gabungkan/append ke rekap yang sudah ada dan tampilkan SATU tabel rekap lengkap berurutan (#1, #2, #3...). DILARANG memecah menjadi dua tabel rekap terpisah sebelum catat_transaksi dieksekusi.
+  e. Baru panggil tool "catat_transaksi" ini SETELAH user memberikan konfirmasi persetujuan.
 
 FORMAT REKAP (SEBELUM EXECUTION) YANG WAJIB DITAMPILKAN KE USER:
 Tampilkan rekap dalam markdown code block (\`\`\`markdown ... \`\`\`) dengan template berikut:
