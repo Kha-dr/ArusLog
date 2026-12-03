@@ -1,4 +1,5 @@
-import { db, saveAttachment, readAttachment } from '../db/client.js';
+import { db, saveAttachment, readAttachment, deleteAttachment, listAttachments } from '../db/client.js';
+import { saveAttachmentToLocalDir, readAttachmentFromLocalDir } from '../db/local-file.js';
 import { GOOGLE_DRIVE_SCOPE, getGoogleClientId, getAuthRelayUrl } from '../config.js';
 
 const DRIVE_DB_FILENAME = 'aruslog.sqlite';
@@ -12,12 +13,15 @@ const STORAGE_KEY_DIRTY = 'aruslog_drive_dirty';
 const STORAGE_KEY_APPLIED_DELTAS = 'aruslog_applied_deltas';
 const STORAGE_KEY_PENDING_DELTAS = 'aruslog_pending_deltas';
 const STORAGE_KEY_USER_PROFILE = 'aruslog_google_profile';
+const STORAGE_KEY_ATTACHMENT_CACHE = 'aruslog_attachment_cache_v1';
 const SESSION_KEY_TOKEN = 'aruslog_drive_access_token';
 const SESSION_KEY_EXPIRES_AT = 'aruslog_drive_token_expires_at';
 
 const COMPACT_THRESHOLD = 50;
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 const TOKEN_REFRESH_BUFFER_MS = 15000;
+const ATTACHMENT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const ATTACHMENT_CACHE_MAX_ITEMS = 30;
 const FULL_SNAPSHOT_DELETE_RE = /DELETE\s+FROM\s+TRANSAKSI/i;
 
 let accessToken = null;
@@ -1238,6 +1242,8 @@ export async function uploadAttachment(filename, blob) {
   }
 
   const savedName = await saveAttachment(finalFilename, finalBlob);
+  touchAttachmentCache(savedName);
+  await saveAttachmentToLocalDir(savedName, finalBlob).catch(() => {});
 
   if (isSignedIn() && isOnline()) {
     const driveName = `att_${savedName}`;
@@ -1252,12 +1258,122 @@ export async function uploadAttachment(filename, blob) {
         mimeType: uploadMimeType,
         blobOrBytes: finalBlob
       });
+      pruneAttachmentCache().catch(() => {});
     } catch {
       // Local OPFS/IDB save already succeeded; Drive upload failure is non-fatal
     }
   }
 
   return savedName;
+}
+
+function getAttachmentCacheMap() {
+  const raw = getStorageItem(STORAGE_KEY_ATTACHMENT_CACHE);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAttachmentCacheMap(map) {
+  setStorageItem(STORAGE_KEY_ATTACHMENT_CACHE, JSON.stringify(map));
+}
+
+function touchAttachmentCache(filename) {
+  if (!filename) return;
+  const map = getAttachmentCacheMap();
+  map[filename] = Date.now();
+  saveAttachmentCacheMap(map);
+}
+
+/**
+ * Prune expired (>7d) or excess (>30) locally cached attachments when signed into Google Drive.
+ * Never deletes local attachments in Local Mode.
+ */
+export async function pruneAttachmentCache({ forceAll = false } = {}) {
+  if (!isSignedIn()) {
+    return { deleted: 0, remaining: 0, skipped: true };
+  }
+
+  const files = await listAttachments();
+  if (forceAll) {
+    for (const name of files) {
+      await deleteAttachment(name);
+    }
+    removeStorageItem(STORAGE_KEY_ATTACHMENT_CACHE);
+    return { deleted: files.length, remaining: 0 };
+  }
+
+  const now = Date.now();
+  const map = getAttachmentCacheMap();
+  const entries = files.map((name) => ({
+    name,
+    ts: Number.isFinite(Number(map[name])) ? Number(map[name]) : now
+  }));
+
+  let deleted = 0;
+  const survivors = [];
+  for (const item of entries) {
+    if (now - item.ts > ATTACHMENT_CACHE_TTL_MS) {
+      await deleteAttachment(item.name);
+      delete map[item.name];
+      deleted += 1;
+    } else {
+      survivors.push(item);
+    }
+  }
+
+  if (survivors.length > ATTACHMENT_CACHE_MAX_ITEMS) {
+    survivors.sort((a, b) => a.ts - b.ts);
+    const excess = survivors.length - ATTACHMENT_CACHE_MAX_ITEMS;
+    for (let i = 0; i < excess; i++) {
+      await deleteAttachment(survivors[i].name);
+      delete map[survivors[i].name];
+      deleted += 1;
+    }
+  }
+
+  for (const item of survivors) {
+    if (map[item.name] === undefined) {
+      map[item.name] = item.ts;
+    }
+  }
+  saveAttachmentCacheMap(map);
+  return { deleted, remaining: files.length - deleted };
+}
+
+export async function clearLocalAttachmentCache() {
+  return pruneAttachmentCache({ forceAll: true });
+}
+
+export async function getLocalAttachmentCacheCount() {
+  try {
+    return (await listAttachments()).length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Upload a file directly to Google Drive appDataFolder using its exact filename
+ * without caching it in local OPFS/IDB (useful for bulk v1 migration).
+ * @param {File} file
+ */
+export async function importAttachmentToDrive(file) {
+  if (!isSignedIn() || !isOnline()) {
+    throw new Error('Masuk ke Google Drive terlebih dahulu saat online.');
+  }
+  const driveName = `att_${file.name}`;
+  const existing = await findFile(driveName);
+  return uploadMultipart({
+    fileId: existing?.id || null,
+    name: driveName,
+    mimeType: file.type || 'application/octet-stream',
+    blobOrBytes: file
+  });
 }
 
 /**
@@ -1269,7 +1385,14 @@ export async function uploadAttachment(filename, blob) {
 export async function downloadAttachment(filename) {
   const cached = await readAttachment(filename);
   if (cached) {
+    touchAttachmentCache(filename);
+    pruneAttachmentCache().catch(() => {});
     return decompressIfGzipped(cached, filename);
+  }
+
+  const localDirBlob = await readAttachmentFromLocalDir(filename);
+  if (localDirBlob) {
+    return decompressIfGzipped(localDirBlob, filename);
   }
 
   if (!isSignedIn() || !isOnline()) {
@@ -1284,6 +1407,8 @@ export async function downloadAttachment(filename) {
   const bytes = await downloadFileBytes(remote.id);
   const blob = new Blob([bytes]);
   await saveAttachment(filename, blob);
+  touchAttachmentCache(filename);
+  pruneAttachmentCache().catch(() => {});
   return decompressIfGzipped(blob, filename);
 }
 

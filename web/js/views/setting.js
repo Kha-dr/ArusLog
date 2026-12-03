@@ -1,18 +1,21 @@
-import { getGoogleClientId, setGoogleClientId, getAuthRelayUrl, setAuthRelayUrl } from '../config.js';
-import { WEBMCP_SYSTEM_PROMPT } from '../webmcp.js';
-import { escapeHtml, formatDBDate, parseCSVLine, parseFlexibleDate, showAlert } from '../utils.js';
+import { APP_CONFIG, getGoogleClientId, setGoogleClientId, getAuthRelayUrl, setAuthRelayUrl } from '../config.js';
+import { WEBMCP_SYSTEM_PROMPT } from '../components/webmcp.js';
+import { escapeHtml, showAlert } from '../utils.js';
 import { db } from '../db/client.js';
 import {
   isFileSystemAccessSupported,
+  isDirectoryPickerSupported,
   connectLocalSqliteFile,
+  connectLocalDirectory,
   getConnectedLocalFile,
-  disconnectLocalFile
+  disconnectLocalFile,
+  saveAttachmentToLocalDir
 } from '../db/local-file.js';
 import * as transaksiModel from '../models/transaksi.js';
 import * as gdrive from '../sync/gdrive.js';
 import { signInGoogleWithProtection, guardLocalImportWhileSignedIn } from '../sync/guard.js';
 
-export const title = 'Databases & Sync';
+export const title = 'Setting';
 
 const STYLE_ID = 'aruslog-databases-styles';
 const DATABASES_CSS = `
@@ -21,9 +24,9 @@ const DATABASES_CSS = `
     font-family: var(--font-head);
   }
   .db-card {
-    border: 1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);
-    border-radius: 12px;
-    background-color: var(--bg-color);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 1rem;
+    background-color: var(--bs-card-bg);
     box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--black-color)) 8%, transparent);
   }
   .db-btn-primary {
@@ -92,35 +95,43 @@ const DATABASES_CSS = `
     box-shadow: none;
   }
   .db-details {
-    border: 1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);
-    border-radius: 10px;
-    background-color: var(--white-color-0);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--primary-color) 5%, transparent);
+  }
+  .db-details summary {
+    list-style: none;
+    color: var(--primary-color);
+    outline: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.25rem 0.35rem;
+    border-radius: 0.5rem;
+  }
+  .db-details summary::-webkit-details-marker {
+    display: none;
+  }
+  .db-details summary::after {
+    content: '\f078';
+    font-family: 'Font Awesome 6 Free';
+    font-weight: 900;
+    font-size: 0.75rem;
+    transition: transform 0.2s ease;
+  }
+  .db-details[open] summary::after {
+    transform: rotate(180deg);
+  }
+  .db-details summary:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 40%, transparent);
   }
 `;
 
-const MAX_CSV_IMPORT_ROWS = 15;
 const SQLITE_MAGIC = 'SQLite format 3\0';
-const CSV_COLS = [
-  'id', 'tanggal', 'jenis_transaksi', 'harta', 'barang', 'rekening_sumber',
-  'nama_rekening_sumber', 'rekening_masuk', 'nama_rekening_masuk', 'nominal',
-  'nominal_asing', 'kuantitas', 'penyusutan_bunga', 'rutin', 'kelompok',
-  'relasi_transaksi', 'attachment', 'keterangan', 'review', 'created_at'
-];
-const CSV_UPDATABLE = new Set([
-  'jenis_transaksi', 'harta', 'barang', 'rekening_sumber', 'rekening_masuk',
-  'nominal', 'nominal_asing', 'kuantitas', 'penyusutan_bunga', 'rutin',
-  'kelompok', 'tanggal', 'relasi_transaksi', 'attachment', 'keterangan', 'review'
-]);
-const FLOAT_COLS = new Set(['nominal', 'nominal_asing', 'kuantitas', 'penyusutan_bunga']);
-const INT_COLS = new Set(['rekening_sumber', 'rekening_masuk', 'relasi_transaksi']);
-const BOOL_COLS = new Set(['harta', 'rutin']);
 
 let isMounted = false;
 let rootContainer = null;
-let datePicker = null;
 let dbUpdatedHandler = null;
-let currentStartDate = '';
-let currentEndDate = '';
 
 const $ = (sel) => rootContainer?.querySelector(sel);
 
@@ -159,69 +170,6 @@ async function confirmDialog({ title: dlgTitle, text, icon = 'warning', confirmB
     return Boolean(res.isConfirmed);
   }
   return window.confirm(`${dlgTitle}\n\n${text}`);
-}
-
-const quoteCSV = (v) => {
-  if (v === null || v === undefined) return '';
-  const s = String(v);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-function parseCSV(text) {
-  const lines = String(text ?? '').replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter((l) => l.trim() !== '');
-  if (!lines.length) return { headers: [], rows: [], delimiter: ',' };
-  let idx = 0;
-  let delim = null;
-  const sep = /^sep\s*=\s*(.)/i.exec(lines[0].trim());
-  if (sep) {
-    delim = sep[1] === '\\t' ? '\t' : sep[1];
-    idx = 1;
-  }
-  if (idx >= lines.length) return { headers: [], rows: [], delimiter: delim || ',' };
-  if (!delim) {
-    delim = [',', ';', '\t'].reduce((b, d) => (parseCSVLine(lines[idx], d).length > parseCSVLine(lines[idx], b).length ? d : b), ',');
-  }
-  const headers = parseCSVLine(lines[idx], delim).map((h) => h.trim().toLowerCase());
-  const rows = [];
-  for (let i = idx + 1; i < lines.length; i++) {
-    const cells = parseCSVLine(lines[i], delim);
-    if (cells.every((c) => c.trim() === '')) continue;
-    const rec = {};
-    headers.forEach((k, c) => { if (k) rec[k] = cells[c] !== undefined ? cells[c].trim() : ''; });
-    rows.push(rec);
-  }
-  return { headers, rows, delimiter: delim };
-}
-
-function parseLocalizedNumber(raw, delim) {
-  let norm = String(raw ?? '').trim();
-  if (!norm) return null;
-  if (delim !== ',' && norm.includes(',')) norm = norm.replace(/\./g, '').replace(',', '.');
-  else if (delim === ',' && /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(norm)) norm = norm.replace(/,/g, '');
-  const num = Number(norm);
-  return Number.isFinite(num) ? num : null;
-}
-
-function buildCSVPayload(row, delim) {
-  const payload = {};
-  for (const [col, raw] of Object.entries(row)) {
-    if (!CSV_UPDATABLE.has(col)) continue;
-    if (col === 'tanggal') {
-      const d = parseFlexibleDate(raw);
-      if (d) payload.tanggal = d;
-    } else if (BOOL_COLS.has(col)) {
-      if (raw !== '') payload[col] = ['1', 'true', 'ya', 'yes'].includes(raw.toLowerCase());
-    } else if (FLOAT_COLS.has(col)) {
-      const n = raw === '' ? 0 : parseLocalizedNumber(raw, delim);
-      if (n !== null) payload[col] = n;
-    } else if (INT_COLS.has(col)) {
-      const n = raw === '' ? null : Number.parseInt(raw, 10);
-      if (n === null || Number.isFinite(n)) payload[col] = n;
-    } else {
-      payload[col] = raw === '' ? null : raw;
-    }
-  }
-  return payload;
 }
 
 async function refreshSyncStatus() {
@@ -299,60 +247,6 @@ async function handleDriveSync() {
   else showAlert('Database sudah sinkron dengan Google Drive.', 'info');
 }
 
-async function handleDownloadCSV() {
-  if (!currentStartDate || !currentEndDate) {
-    showAlert('Silakan pilih rentang tanggal terlebih dahulu.', 'warning');
-    return;
-  }
-  const rows = await transaksiModel.getInRange(currentStartDate, currentEndDate);
-  if (!isMounted) return;
-  const lines = ['sep=,', CSV_COLS.map(quoteCSV).join(',')];
-  for (const r of rows || []) lines.push(CSV_COLS.map((c) => quoteCSV(r[c])).join(','));
-  downloadBlob(new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }), `aruslog_export_${formatStamp()}.csv`);
-  showAlert(`Berhasil mengekspor ${rows?.length || 0} transaksi ke CSV.`, 'success');
-}
-
-async function handleImportCSV(event) {
-  const input = event.target;
-  const file = input?.files?.[0];
-  if (!file) return;
-  try {
-    const { headers, rows, delimiter } = parseCSV(await file.text());
-    if (!isMounted) return;
-    if (!headers.includes('id') || !rows.length) {
-      showAlert('File CSV tidak valid atau tidak memiliki kolom "id" dan data.', 'warning');
-      return;
-    }
-    const valid = rows
-      .filter((r) => r.id && /^\d+$/.test(String(r.id).trim()))
-      .map((r) => ({ id: Number.parseInt(r.id, 10), payload: buildCSVPayload(r, delimiter) }))
-      .filter((x) => Object.keys(x.payload).length > 0);
-    if (!valid.length) {
-      showAlert('Tidak ada baris valid dengan ID numerik dan kolom yang dapat diperbarui.', 'warning');
-      return;
-    }
-    const batch = valid.slice(0, MAX_CSV_IMPORT_ROWS);
-    const note = valid.length > MAX_CSV_IMPORT_ROWS ? ` (dibatasi ${MAX_CSV_IMPORT_ROWS} dari ${valid.length} baris)` : '';
-    const ok = await confirmDialog({
-      title: 'Konfirmasi Impor CSV', text: `Perbarui ${batch.length} transaksi berdasarkan ID${note}?`,
-      icon: 'question', confirmButtonText: 'Ya, Perbarui'
-    });
-    if (!ok || !isMounted) return;
-
-    let updated = 0;
-    for (const item of batch) {
-      const res = await transaksiModel.updateTransaksi(item.id, item.payload);
-      if (res?.changes > 0) updated += 1;
-    }
-    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
-    showAlert(`Impor CSV selesai: ${updated} dari ${batch.length} transaksi diperbarui.`, 'success');
-  } catch (err) {
-    showAlert(`Gagal mengimpor CSV: ${err?.message || err}`, 'danger');
-  } finally {
-    if (input) input.value = '';
-  }
-}
-
 async function handleRestoreSqlite(event) {
   const input = event.target;
   const file = input?.files?.[0];
@@ -393,84 +287,113 @@ async function handleRestoreSqlite(event) {
 function buildHtml(clientId) {
   return `
     <div class="container py-3 pb-5">
-      <h4 class="fw-bold mb-3 db-title"><i class="fas fa-database me-2"></i>Databases & Sync</h4>
-      <div class="card db-card mb-3">
-        <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <h6 class="fw-bold mb-0"><i class="fab fa-google-drive me-2" style="color: var(--green-color);"></i>Google Drive Sync</h6>
-          <div>
-            <span id="db-drive-status-badge" class="badge text-bg-secondary">Lokal</span>
-            <span id="db-drive-pending-badge" class="badge ms-1 d-none" style="background-color: var(--primary-color); color: var(--white-color);">0 pending delta</span>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="small text-muted mb-3">Sinkronisasi terakhir: <span id="db-drive-last-synced" class="fw-semibold text-dark">-</span></div>
-          <div class="d-flex flex-wrap gap-2 mb-3">
-            <button type="button" id="btn-drive-signin" class="btn db-btn-primary"><i class="fab fa-google me-1"></i>Sign in with Google</button>
-            <button type="button" id="btn-drive-sync" class="btn db-btn-success d-none"><i class="fas fa-sync me-1"></i>Sync Sekarang</button>
-            <button type="button" id="btn-drive-signout" class="btn btn-outline-secondary d-none"><i class="fas fa-sign-out-alt me-1"></i>Sign out</button>
-          </div>
-          <details class="db-details p-2">
-            <summary class="small fw-semibold user-select-none" style="cursor:pointer">Pengaturan Lanjutan</summary>
-            <div class="pt-3">
-              <div class="mb-2 small">Mode Penyimpanan: <span id="db-storage-mode" class="badge text-bg-light text-dark border ms-1">-</span></div>
-              <label for="db-google-client-id" class="form-label small fw-semibold">Google OAuth Client ID</label>
-              <div class="input-group input-group-sm mb-3">
-                <input type="text" id="db-google-client-id" class="form-control db-input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}">
-                <button type="button" id="btn-save-client-id" class="btn db-btn-outline">Simpan</button>
-              </div>
-              <label for="db-auth-relay-url" class="form-label small fw-semibold">Token Refresh Relay URL (Opsional)</label>
-              <div class="input-group input-group-sm mb-1">
-                <input type="url" id="db-auth-relay-url" class="form-control db-input" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
-                <button type="button" id="btn-save-auth-relay" class="btn db-btn-outline">Simpan</button>
-              </div>
-              <div class="small text-muted mb-3">Opsional: isi URL Worker Anda agar token Drive diperbarui otomatis tanpa klik ulang setiap 1 jam.</div>
-              <div class="d-flex flex-wrap gap-2">
-                <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning"><i class="fas fa-compress-alt me-1"></i>Compact Snapshot</button>
-                <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline"><i class="fas fa-copy me-1"></i>Salin Prompt AI</button>
-              </div>
-            </div>
-          </details>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h4 class="fw-bold mb-0 db-title"><i class="fas fa-cog me-2"></i>Setting</h4>
+        <div>
+          <span id="db-drive-status-badge" class="badge text-bg-secondary">Lokal</span>
+          <span id="db-drive-pending-badge" class="badge ms-1 d-none" style="background-color: var(--primary-color); color: var(--white-color);">0 pending delta</span>
         </div>
       </div>
 
-      <div class="card db-card mb-3">
-        <div class="card-header bg-transparent border-0 pt-3 px-3"><h6 class="fw-bold mb-0"><i class="fas fa-file-csv me-2" style="color: var(--primary-color);"></i>Ekspor & Impor CSV</h6></div>
-        <div class="card-body">
-          <div class="row g-2 align-items-end mb-3">
-            <div class="col-12 col-md-7">
-              <label for="db-csv-date-range" class="form-label small fw-semibold">Rentang Tanggal Ekspor</label>
-              <input type="text" id="db-csv-date-range" class="form-control db-input" placeholder="Pilih rentang tanggal..." readonly>
+      <div class="row g-3 justify-content-center">
+        <div class="col-12 col-lg-8 d-flex flex-column gap-3">
+          <div class="card db-card rounded-4">
+            <div class="card-header bg-transparent border-0 pt-3 px-3">
+              <h6 class="fw-bold mb-0"><i class="fab fa-google-drive me-2" style="color: var(--green-color);"></i>Google Drive Sync</h6>
             </div>
-            <div class="col-12 col-md-5"><button type="button" id="btn-download-csv" class="btn db-btn-primary w-100"><i class="fas fa-download me-1"></i>Download CSV</button></div>
+            <div class="card-body">
+              <div class="small text-muted mb-3">Sinkronisasi terakhir: <span id="db-drive-last-synced" class="fw-semibold" style="color: var(--black-color);">-</span></div>
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" id="btn-drive-signin" class="btn db-btn-primary flex-fill"><i class="fab fa-google me-1"></i>Sign in with Google</button>
+                <button type="button" id="btn-drive-sync" class="btn db-btn-success flex-fill d-none"><i class="fas fa-sync me-1"></i>Sync Sekarang</button>
+                <button type="button" id="btn-drive-signout" class="btn btn-outline-secondary flex-fill d-none"><i class="fas fa-sign-out-alt me-1"></i>Sign out</button>
+              </div>
+              <details class="db-details p-2">
+                <summary class="small fw-semibold user-select-none" style="cursor:pointer">Pengaturan Lanjutan</summary>
+                <div class="pt-3 d-flex flex-column gap-3">
+                  <div class="d-flex justify-content-between align-items-center small">
+                    <span class="text-muted">Mode Penyimpanan</span>
+                    <span id="db-storage-mode" class="badge bg-body-secondary text-body border">-</span>
+                  </div>
+                  <div>
+                    <label for="db-google-client-id" class="form-label small fw-semibold mb-1">Google OAuth Client ID</label>
+                    <div class="d-flex gap-2 align-items-center">
+                      <input type="text" id="db-google-client-id" class="form-control form-control-sm db-input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}">
+                      <button type="button" id="btn-save-client-id" class="btn btn-sm db-btn-outline text-nowrap">Simpan</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="db-auth-relay-url" class="form-label small fw-semibold mb-1" title="Opsional: URL Worker untuk memperbarui token Drive otomatis tiap 1 jam">Relay URL Refresh Token <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <div class="d-flex gap-2 align-items-center">
+                      <input type="url" id="db-auth-relay-url" class="form-control form-control-sm db-input" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
+                      <button type="button" id="btn-save-auth-relay" class="btn btn-sm db-btn-outline text-nowrap">Simpan</button>
+                    </div>
+                  </div>
+                  <div class="row g-2 pt-1">
+                    <div class="col-12">
+                      <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                      <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline w-100"><i class="fas fa-copy me-1"></i>Salin Prompt AI</button>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                      <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline w-100"><i class="fas fa-broom me-1"></i>Cache Lampiran (<span id="db-att-cache-count">0</span>)</button>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
           </div>
-          <label for="db-csv-import-file" class="form-label small fw-semibold">Impor Pembaruan CSV (maks. ${MAX_CSV_IMPORT_ROWS} baris)</label>
-          <input type="file" id="db-csv-import-file" class="form-control" accept=".csv,text/csv">
+
+          <div class="card db-card rounded-4 flex-grow-1">
+            <div class="card-header bg-transparent border-0 pt-3 px-3"><h6 class="fw-bold mb-0"><i class="fas fa-hdd me-2" style="color: var(--yellow-color);"></i>Cadangan Data &amp; Lampiran</h6></div>
+            <div class="card-body d-flex flex-column gap-3">
+              <div class="row g-2">
+                <div class="col-12 col-sm-6">
+                  <button type="button" id="btn-download-sqlite" class="btn db-btn-outline w-100"><i class="fas fa-file-download me-1"></i>Download SQLite</button>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <button type="button" id="btn-import-attachments" class="btn db-btn-outline w-100" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite"><i class="fas fa-cloud-upload-alt me-1"></i>Impor Lampiran</button>
+                  <input type="file" id="db-bulk-attachments" class="d-none" multiple accept="image/*,application/pdf">
+                </div>
+              </div>
+              <div>
+                <label for="db-sqlite-restore-file" class="form-label small fw-semibold mb-1" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite">Restore SQLite (.sqlite / .db)</label>
+                <input type="file" id="db-sqlite-restore-file" class="form-control" accept=".sqlite,.db,.sqlite3">
+              </div>
+              ${isFileSystemAccessSupported() ? `
+              <div class="d-flex flex-column gap-2 pt-2 border-top">
+                <div class="d-flex justify-content-between align-items-center small">
+                  <span class="text-muted">File / Folder Lokal</span>
+                  <strong id="db-local-file-name" style="color: var(--black-color);">-</strong>
+                </div>
+                <div class="d-flex flex-wrap gap-2 w-100">
+                  <button type="button" id="btn-connect-local-sqlite" class="btn db-btn-outline btn-sm flex-fill"><i class="fas fa-file me-1"></i>Hubungkan File</button>
+                  ${isDirectoryPickerSupported() ? `<button type="button" id="btn-connect-local-dir" class="btn db-btn-outline btn-sm flex-fill" title="Simpan .sqlite dan folder attachments/ di satu folder"><i class="fas fa-folder-open me-1"></i>Hubungkan Folder</button>` : ''}
+                  <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm flex-fill d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
+                </div>
+              </div>` : ''}
+              <div class="row g-2 pt-2 border-top">
+                <div class="col-12 col-sm-6">
+                  <button type="button" id="btn-reinitialize-sql" class="btn db-btn-danger btn-sm w-100" title="Ringkas transaksi menjadi Saldo Awal"><i class="fas fa-sync-alt me-1"></i>Reinitialize SQL</button>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <button type="button" id="btn-reset-onboarding" class="btn btn-outline-danger btn-sm w-100" title="Hapus data lokal di browser & mulai ulang aplikasi"><i class="fas fa-trash-alt me-1"></i>Clear App</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="card db-card mb-4">
-        <div class="card-header bg-transparent border-0 pt-3 px-3"><h6 class="fw-bold mb-0"><i class="fas fa-hdd me-2" style="color: var(--yellow-color);"></i>Cadangan SQLite & Reinitialize</h6></div>
-        <div class="card-body">
-          <div class="row g-2 align-items-end mb-3">
-            <div class="col-12 col-md-5"><button type="button" id="btn-download-sqlite" class="btn db-btn-outline w-100"><i class="fas fa-file-download me-1"></i>Download SQLite</button></div>
-            <div class="col-12 col-md-7">
-              <label for="db-sqlite-restore-file" class="form-label small fw-semibold">Restore SQLite (.sqlite / .db)</label>
-              <input type="file" id="db-sqlite-restore-file" class="form-control" accept=".sqlite,.db,.sqlite3">
-            </div>
-          </div>
-          ${isFileSystemAccessSupported() ? `
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top">
-            <span class="small text-muted">File SQLite Terhubung: <strong id="db-local-file-name" class="text-dark">-</strong></span>
-            <div class="d-flex gap-2">
-              <button type="button" id="btn-connect-local-sqlite" class="btn db-btn-outline btn-sm"><i class="fas fa-link me-1"></i>Hubungkan File Lokal</button>
-              <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
-            </div>
-          </div>` : ''}
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
-            <span class="small text-muted"><strong style="color: var(--red-color);">Reinitialize:</strong> Ringkas transaksi menjadi Saldo Awal.</span>
-            <button type="button" id="btn-reinitialize-sql" class="btn db-btn-danger btn-sm"><i class="fas fa-sync-alt me-1"></i>Reinitialize SQL</button>
-          </div>
-        </div>
+      <div class="d-flex justify-content-center align-items-center gap-3 mt-4 small">
+        <a href="./privacy.html" class="text-decoration-none fw-semibold" style="color: var(--primary-color);">
+          <i class="fas fa-shield-alt me-1"></i>Privasi
+        </a>
+        <span class="text-muted">&middot;</span>
+        <a href="${APP_CONFIG.repo}" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-semibold" style="color: var(--primary-color);">
+          <i class="fab fa-github me-1"></i>GitHub
+        </a>
       </div>
     </div>`;
 }
@@ -484,26 +407,7 @@ export async function mount(container, _params) {
     styleEl.textContent = DATABASES_CSS;
     document.head.appendChild(styleEl);
   }
-  const now = new Date();
-  currentStartDate = formatDBDate(new Date(now.getFullYear(), now.getMonth(), 1));
-  currentEndDate = formatDBDate(now);
   container.innerHTML = buildHtml(getGoogleClientId());
-
-  const rangeEl = $('#db-csv-date-range');
-  if (rangeEl && window.flatpickr) {
-    datePicker = window.flatpickr(rangeEl, {
-      disableMobile: true,
-      mode: 'range',
-      dateFormat: 'Y-m-d',
-      altInput: true,
-      altFormat: 'd M Y',
-      altInputClass: 'form-control db-input',
-      defaultDate: [currentStartDate, currentEndDate],
-      onClose(dates) {
-        if (dates.length === 2) { currentStartDate = formatDBDate(dates[0]); currentEndDate = formatDBDate(dates[1]); }
-      }
-    });
-  }
 
   $('#btn-save-client-id')?.addEventListener('click', () => {
     const val = $('#db-google-client-id')?.value.trim() || '';
@@ -546,6 +450,58 @@ export async function mount(container, _params) {
       showAlert('Gagal menyalin otomatis. Izinkan akses clipboard di browser.', 'warning');
     }
   });
+  const refreshAttCacheUi = async () => {
+    const countEl = $('#db-att-cache-count');
+    if (!countEl) return;
+    countEl.textContent = String(await gdrive.getLocalAttachmentCacheCount());
+  };
+  await refreshAttCacheUi();
+
+  $('#btn-clear-att-cache')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
+    const res = await gdrive.clearLocalAttachmentCache();
+    if (!isMounted) return;
+    if (res?.skipped) {
+      showAlert('Hubungkan Google Drive dulu sebelum membersihkan cache lokal agar file tidak hilang.', 'warning');
+      return;
+    }
+    await refreshAttCacheUi();
+    showAlert(`Cache lampiran lokal dibersihkan (${res.deleted} file).`, 'success');
+  }, 'Gagal membersihkan cache lampiran'));
+
+  $('#btn-import-attachments')?.addEventListener('click', async () => {
+    const localInfo = await getConnectedLocalFile();
+    if (!gdrive.isSignedIn() && !localInfo?.isFolder) {
+      showAlert('Masuk Google Drive atau hubungkan Folder Lokal terlebih dahulu untuk mengimpor lampiran.', 'warning');
+      return;
+    }
+    $('#db-bulk-attachments')?.click();
+  });
+
+  $('#db-bulk-attachments')?.addEventListener('change', (e) => runAction($('#btn-import-attachments'), async () => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    const localInfo = await getConnectedLocalFile();
+    const toDrive = gdrive.isSignedIn();
+    const toFolder = Boolean(localInfo?.isFolder);
+    const btn = $('#btn-import-attachments');
+    let saved = 0;
+    for (let i = 0; i < files.length; i++) {
+      if (!isMounted) return;
+      if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin me-1"></i>Mengimpor ${i + 1}/${files.length}...`;
+      if (toFolder) await saveAttachmentToLocalDir(files[i].name, files[i]);
+      if (toDrive) await gdrive.importAttachmentToDrive(files[i]);
+      saved += 1;
+    }
+    if (!isMounted) return;
+    const targetLabel = toFolder && toDrive
+      ? 'folder lokal & Google Drive'
+      : toFolder
+        ? 'folder lokal'
+        : 'Google Drive';
+    showAlert(`${saved} lampiran berhasil diimpor ke ${targetLabel}.`, 'success');
+  }, 'Gagal mengimpor lampiran'));
+
   $('#btn-drive-compact')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
     const res = await gdrive.compactSnapshot();
     if (!isMounted) return;
@@ -554,8 +510,6 @@ export async function mount(container, _params) {
     else if (res?.status === 'offline') showAlert('Tidak dapat memadatkan snapshot saat offline.', 'warning');
     else showAlert('Snapshot sudah terbaru.', 'info');
   }, 'Gagal memadatkan snapshot'));
-  $('#btn-download-csv')?.addEventListener('click', (e) => runAction(e.currentTarget, handleDownloadCSV, 'Gagal mengekspor CSV'));
-  $('#db-csv-import-file')?.addEventListener('change', handleImportCSV);
   $('#btn-download-sqlite')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
     const bytes = await db.exportDb();
     if (!isMounted) return;
@@ -584,6 +538,18 @@ export async function mount(container, _params) {
     window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert(`Terhubung langsung ke ${res.name} (auto-save aktif).`, 'success');
   }, 'Gagal menghubungkan file SQLite lokal'));
+  $('#btn-connect-local-dir')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
+    const decision = await guardLocalImportWhileSignedIn('folder lokal');
+    if (decision === 'cancel' || !isMounted) return;
+    const res = await connectLocalDirectory();
+    if (!isMounted) return;
+    if (decision === 'overwrite_drive') {
+      await gdrive.saveToDrive({ force: true });
+    }
+    await refreshLocalFileUi();
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
+    showAlert(`Terhubung ke folder ${res.name} (SQLite & lampiran tersimpan bersama).`, 'success');
+  }, 'Gagal menghubungkan folder lokal'));
   $('#btn-disconnect-local-sqlite')?.addEventListener('click', async () => {
     await disconnectLocalFile();
     await refreshLocalFileUi();
@@ -602,6 +568,31 @@ export async function mount(container, _params) {
     window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert('Database berhasil di-reinitialize dengan Saldo Awal terbaru.', 'success');
   }, 'Gagal melakukan reinitialize'));
+  $('#btn-reset-onboarding')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
+    const ok = await confirmDialog({
+      title: 'Clear App & Reset Penyimpanan?',
+      text: 'Semua data lokal di browser (database, koneksi file lokal, dan pengaturan sesi) akan dihapus untuk memulai ulang. Data di Google Drive & file lokal asli Anda tidak ikut terhapus.',
+      icon: 'warning',
+      confirmButtonText: 'Ya, Clear App'
+    });
+    if (!ok || !isMounted) return;
+    await disconnectLocalFile().catch(() => {});
+    if (gdrive.isSignedIn()) {
+      gdrive.signOut();
+    }
+    await db.transaction([
+      { sql: 'DELETE FROM TRANSAKSI' },
+      { sql: 'DELETE FROM REKENING' },
+      { sql: 'DELETE FROM WISHLIST' },
+      { sql: 'DELETE FROM PENGATURAN' }
+    ]);
+    localStorage.removeItem('aruslog_storage_mode');
+    localStorage.removeItem('aruslog_onboarded');
+    sessionStorage.clear();
+    sessionStorage.setItem('aruslog_force_onboarding', '1');
+    showAlert('Data aplikasi di browser berhasil dibersihkan. Silakan pilih penyimpanan.', 'success');
+    window.location.hash = '#/onboarding';
+  }, 'Gagal membersihkan data aplikasi'));
 
   dbUpdatedHandler = () => refreshSyncStatus();
   window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
@@ -611,6 +602,5 @@ export async function mount(container, _params) {
 export function unmount() {
   isMounted = false;
   if (dbUpdatedHandler) { window.removeEventListener('aruslog:db-updated', dbUpdatedHandler); dbUpdatedHandler = null; }
-  if (datePicker) { try { datePicker.destroy(); } catch { /* ignore */ } datePicker = null; }
   if (rootContainer) { rootContainer.innerHTML = ''; rootContainer = null; }
 }

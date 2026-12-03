@@ -13,8 +13,10 @@ const PRECACHE_URLS = [
   './js/app.js',
   './js/config.js',
   './js/utils.js',
-  './js/webmcp.js',
-  './js/voice.js',
+  './js/components/webmcp.js',
+  './js/components/voice.js',
+  './js/components/skeleton.js',
+  './js/components/nav-sheet.js',
   './js/db/schema.js',
   './js/db/worker.js',
   './js/db/client.js',
@@ -30,7 +32,7 @@ const PRECACHE_URLS = [
   './js/views/rekening.js',
   './js/views/wishlist.js',
   './js/views/analisis.js',
-  './js/views/databases.js',
+  './js/views/setting.js',
   './js/views/attachment.js'
 ];
 

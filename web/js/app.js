@@ -3,14 +3,19 @@ import { enableLocalFileAutoSave, getConnectedLocalFile } from './db/local-file.
 import * as rekeningModel from './models/rekening.js';
 import * as gdrive from './sync/gdrive.js';
 import { signInGoogleWithProtection } from './sync/guard.js';
-import { registerWebMCP } from './webmcp.js';
-import { initVoice } from './voice.js';
+import { registerWebMCP } from './components/webmcp.js';
+import { initVoice } from './components/voice.js';
+import { renderRouteSkeleton } from './components/skeleton.js';
+import { clearSheetDismissedInSession, closeSheet, initNavSheet, isSheetDismissedInSession, refreshStorageConfigured } from './components/nav-sheet.js';
 import { setLoading, showAlert } from './utils.js';
 import { getAuthRelayUrl } from './config.js';
+
+window.showAlert = showAlert;
 
 const earlyDbInit = db.init().catch((err) => err);
 
 const DEFAULT_ROUTE = '/transactions';
+const SESSION_ROUTE_KEY = 'aruslog_last_route';
 
 const ROUTES = {
   '/onboarding': {
@@ -37,9 +42,9 @@ const ROUTES = {
     title: 'Analisis',
     load: () => import('./views/analisis.js')
   },
-  '/databases': {
-    title: 'Basis Data',
-    load: () => import('./views/databases.js')
+  '/setting': {
+    title: 'Setting',
+    load: () => import('./views/setting.js')
   },
   '/attachment': {
     title: 'Unggah Lampiran',
@@ -103,14 +108,16 @@ async function syncGoogleAuthButton() {
       nodes.push(img);
     } else {
       const icon = document.createElement('i');
-      icon.className = 'fab fa-google-drive';
+      icon.className = 'fab fa-google-drive flex-shrink-0';
       nodes.push(icon);
     }
     const textWrap = document.createElement('span');
-    textWrap.className = 'text-truncate';
+    textWrap.className = 'text-truncate flex-grow-1';
+    textWrap.style.minWidth = '0';
     textWrap.textContent = displayName;
+    textWrap.title = displayName;
     const signoutHint = document.createElement('small');
-    signoutHint.className = 'ms-auto opacity-75';
+    signoutHint.className = 'ms-auto opacity-75 flex-shrink-0';
     signoutHint.textContent = 'Keluar';
     nodes.push(textWrap, signoutHint);
     btn.replaceChildren(...nodes);
@@ -121,15 +128,18 @@ async function syncGoogleAuthButton() {
   const localFile = await getConnectedLocalFile();
   if (localFile?.name) {
     const icon = document.createElement('i');
-    icon.className = 'fas fa-database';
-    const textWrap = document.createElement('span');
-    textWrap.className = 'text-truncate';
-    textWrap.textContent = localFile.name;
-    const localBadge = document.createElement('small');
-    localBadge.className = 'ms-auto opacity-75';
-    localBadge.textContent = 'Lokal';
-    btn.replaceChildren(icon, textWrap, localBadge);
-    btn.setAttribute('aria-label', `File lokal ${localFile.name} — klik untuk masuk Google Drive`);
+    icon.className = 'fas fa-database flex-shrink-0';
+    const localLabel = document.createElement('span');
+    localLabel.className = 'flex-shrink-0';
+    localLabel.textContent = 'Lokal';
+    const fileBadge = document.createElement('small');
+    fileBadge.className = 'ms-auto opacity-75 text-truncate';
+    fileBadge.style.minWidth = '0';
+    fileBadge.style.maxWidth = '150px';
+    fileBadge.textContent = localFile.name;
+    fileBadge.title = localFile.name;
+    btn.replaceChildren(icon, localLabel, fileBadge);
+    btn.setAttribute('aria-label', `Lokal (${localFile.name}) — klik untuk masuk Google Drive`);
     return;
   }
 
@@ -178,11 +188,29 @@ export function getCurrentRoute() {
   return currentRoutePath;
 }
 
-async function renderCurrentRoute() {
+async function renderCurrentRoute(isInitial = false) {
   const container = document.getElementById('app-view');
   if (!container) return;
 
   collapseNavbarMenu();
+  const parsedHash = parseHash();
+  const configured = await refreshStorageConfigured();
+  const allowSetting = parsedHash.path === '/setting' && sessionStorage.getItem('aruslog_allow_setting') === '1';
+  if (!configured && parsedHash.path !== '/onboarding' && !allowSetting) {
+    clearSheetDismissedInSession(false);
+    if (window.location.hash !== '#/onboarding') {
+      window.location.replace('#/onboarding');
+      return;
+    }
+  }
+  if (parsedHash.path === '/onboarding') {
+    clearSheetDismissedInSession(false);
+  } else {
+    sessionStorage.setItem(SESSION_ROUTE_KEY, parsedHash.path);
+    if (!isInitial || isSheetDismissedInSession()) {
+      closeSheet(true);
+    }
+  }
 
   const token = ++routeRenderToken;
   const { path, params } = parseHash();
@@ -197,7 +225,7 @@ async function renderCurrentRoute() {
     activeView = null;
   }
 
-  container.innerHTML = '';
+  renderRouteSkeleton(container, path);
 
   try {
     const viewModule = await routeConfig.load();
@@ -236,16 +264,11 @@ function initNavbarOutsideClick() {
   const menuEl = document.getElementById('navbarSupportedContent');
   if (!menuEl) return;
 
-  menuEl.addEventListener('click', (event) => {
-    const rect = menuEl.getBoundingClientRect();
-    const isInside =
-      rect.top <= event.clientY &&
-      event.clientY <= rect.top + rect.height &&
-      rect.left <= event.clientX &&
-      event.clientX <= rect.left + rect.width;
-    if (!isInside) {
-      collapseNavbarMenu();
-    }
+  document.addEventListener('click', (event) => {
+    if (!menuEl.classList.contains('show')) return;
+    if (menuEl.contains(event.target)) return;
+    if (event.target.closest?.('[data-bs-target="#navbarSupportedContent"]')) return;
+    collapseNavbarMenu();
   });
 }
 
@@ -266,8 +289,8 @@ function initGoogleAuthButton() {
     }
 
     if (!gdrive.isConfigured()) {
-      navigate('/databases');
-      showAlert('Masukkan Google Client ID terlebih dahulu di menu Basis Data.', 'info');
+      navigate('/setting');
+      showAlert('Masukkan Google Client ID terlebih dahulu di menu Setting.', 'info');
       return;
     }
 
@@ -431,7 +454,41 @@ function initThemeToggle() {
 }
 
 async function bootstrap() {
+  document.body.classList.toggle('hide-amounts', localStorage.getItem('aruslog_hide_amounts') === '1');
+  if (window.flatpickr?.localize) {
+    window.flatpickr.localize({
+      weekdays: {
+        shorthand: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+        longhand: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+      },
+      months: {
+        shorthand: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+        longhand: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+      },
+      firstDayOfWeek: 1,
+      rangeSeparator: ' s/d '
+    });
+  }
   initNavbarOutsideClick();
+  initNavSheet({
+    onBeginCollapse: () => {
+      if (currentRoutePath === '/onboarding' && typeof activeView?.mountUnderlyingRecord === 'function') {
+        activeView.mountUnderlyingRecord();
+      }
+    },
+    onCollapseFromOnboarding: () => {
+      if (currentRoutePath === '/onboarding') {
+        const savedRoute = sessionStorage.getItem(SESSION_ROUTE_KEY);
+        if (savedRoute && savedRoute !== '/record' && ROUTES[savedRoute]) {
+          navigate(savedRoute);
+        } else {
+          currentRoutePath = '/record';
+          sessionStorage.setItem(SESSION_ROUTE_KEY, '/record');
+          history.replaceState(null, '', '#/record');
+        }
+      }
+    }
+  });
   initThemeToggle();
   setupPwaInstall();
   registerWebMCP();
@@ -452,27 +509,20 @@ async function bootstrap() {
   if (gdrive.isSignedIn()) {
     setDriveStatus('Saved to Drive ✓', 'success');
   } else if (getAuthRelayUrl() && gdrive.getUserProfile()) {
-    gdrive.trySilentRefresh().catch(() => {});
-  }
-
-  if (!localStorage.getItem('aruslog_onboarded')) {
-    try {
-      const existingAccounts = await rekeningModel.getAll();
-      if (existingAccounts.length === 0 && !gdrive.isSignedIn()) {
-        window.location.replace('#/onboarding');
-      } else {
-        localStorage.setItem('aruslog_onboarded', '1');
-      }
-    } catch {
-      // Ignore check errors
-    }
+    gdrive.trySilentRefresh().catch(() => { });
   }
 
   if (!window.location.hash) {
-    window.location.replace(`#${DEFAULT_ROUTE}`);
+    if (!isSheetDismissedInSession()) {
+      window.location.replace('#/onboarding');
+    } else {
+      const savedRoute = sessionStorage.getItem(SESSION_ROUTE_KEY);
+      const target = savedRoute && ROUTES[savedRoute] && savedRoute !== '/onboarding' ? savedRoute : '/record';
+      window.location.replace(`#${target}`);
+    }
   }
 
-  await renderCurrentRoute();
+  await renderCurrentRoute(true);
   setLoading(false);
   registerServiceWorker();
 }
@@ -484,4 +534,4 @@ window.ArusLogApp = {
 };
 
 document.addEventListener('DOMContentLoaded', bootstrap);
-window.addEventListener('hashchange', renderCurrentRoute);
+window.addEventListener('hashchange', () => renderCurrentRoute(false));

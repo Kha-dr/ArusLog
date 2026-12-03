@@ -167,7 +167,8 @@ export function showAlert(message, type = 'primary', title = null, options = {})
 export function setLoading(visible) {
   const el = document.querySelector('.loading-Page');
   if (!el) return;
-  el.style.display = visible ? 'flex' : 'none';
+  el.style.display = '';
+  el.classList.toggle('is-hidden', !visible);
 }
 
 /**
@@ -355,4 +356,129 @@ export async function ensureSlimSelect() {
       });
   }
   return slimSelectPromise;
+}
+
+const SESSION_DATE_RANGE_KEY = 'aruslog_date_range';
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Read the tab-scoped date range from sessionStorage, falling back to the given defaults.
+ * @param {string} fallbackStart YYYY-MM-DD
+ * @param {string} fallbackEnd YYYY-MM-DD
+ * @returns {{ start: string, end: string }}
+ */
+export function getSessionDateRange(fallbackStart, fallbackEnd) {
+  try {
+    const raw = sessionStorage.getItem(SESSION_DATE_RANGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (YMD_RE.test(parsed?.start) && YMD_RE.test(parsed?.end)) {
+        return { start: parsed.start, end: parsed.end };
+      }
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+  return { start: fallbackStart, end: fallbackEnd };
+}
+
+/**
+ * Persist the active date range in sessionStorage (scoped to the current browser tab).
+ * @param {string} start YYYY-MM-DD
+ * @param {string} end YYYY-MM-DD
+ */
+export function setSessionDateRange(start, end) {
+  if (!YMD_RE.test(start) || !YMD_RE.test(end)) return;
+  try {
+    sessionStorage.setItem(SESSION_DATE_RANGE_KEY, JSON.stringify({ start, end }));
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+/**
+ * Append compact quick-preset chips inside a Flatpickr range calendar popup.
+ * Keeps the page layout uncluttered on mobile while offering one-tap presets.
+ * @param {object} fp Flatpickr instance
+ * @param {(startDate: Date, endDate: Date) => void} [onApply]
+ */
+export function attachDateRangePresets(fp, onApply) {
+  const container = fp?.calendarContainer;
+  if (!container || container.querySelector('.fp-preset-bar')) return;
+
+  const syncRangeInputs = (start, end) => {
+    const inputs = fp.input?.closest('.date-range')?.querySelectorAll('input');
+    if (inputs && inputs.length >= 2 && start && end) {
+      const fmt = fp.config.dateFormat || 'd M Y';
+      inputs[0].value = fp.formatDate(start, fmt);
+      inputs[1].value = fp.formatDate(end, fmt);
+      return true;
+    }
+    return false;
+  };
+
+  if (fp.selectedDates?.length >= 2) {
+    syncRangeInputs(fp.selectedDates[0], fp.selectedDates[1]);
+    setTimeout(() => {
+      if (fp.selectedDates?.length >= 2) {
+        syncRangeInputs(fp.selectedDates[0], fp.selectedDates[1]);
+      }
+    }, 0);
+  }
+
+  const bar = document.createElement('div');
+  bar.className = 'fp-preset-bar';
+
+  const makeRange = (key) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (key === '7d') {
+      const start = new Date(today);
+      start.setDate(start.getDate() - 6);
+      return [start, today];
+    }
+    if (key === '30d') {
+      const start = new Date(today);
+      start.setDate(start.getDate() - 29);
+      return [start, today];
+    }
+    if (key === 'this_month') {
+      return [new Date(today.getFullYear(), today.getMonth(), 1), today];
+    }
+    if (key === 'last_month') {
+      return [
+        new Date(today.getFullYear(), today.getMonth() - 1, 1),
+        new Date(today.getFullYear(), today.getMonth(), 0)
+      ];
+    }
+    return [new Date(today.getFullYear(), 0, 1), today];
+  };
+
+  const presets = [
+    { key: '7d', label: '7 Hari' },
+    { key: '30d', label: '30 Hari' },
+    { key: 'this_month', label: 'Bulan Ini' },
+    { key: 'last_month', label: 'Bulan Lalu' },
+    { key: 'this_year', label: 'Tahun Ini' }
+  ];
+
+  presets.forEach(({ key, label }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fp-preset-chip';
+    btn.textContent = label;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const [start, end] = makeRange(key);
+      fp.setDate([start, end], true);
+      if (!syncRangeInputs(start, end) && typeof onApply === 'function' && (!fp.config.onChange || fp.config.onChange.length === 0)) {
+        onApply(start, end);
+      }
+      fp.close();
+    });
+    bar.appendChild(btn);
+  });
+
+  container.appendChild(bar);
 }

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="id" translate="no">
+<html lang="id" translate="no" class="notranslate">
 
 <head>
   <meta charset="UTF-8">
+  <meta name="google" content="notranslate">
   <meta name="robots" content="index, follow">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer-when-downgrade">
@@ -22,6 +23,9 @@
   <link href="./favicon.ico" rel="shortcut icon">
   <link href="./assets/img/icon.svg" rel="icon" type="image/svg+xml">
   <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="preconnect" href="https://cdn.datatables.net" crossorigin>
@@ -56,12 +60,12 @@
     }
 
     .app-header img {
-      width: 15dvw;
+      width: clamp(190px, 20dvw, 280px);
     }
 
     @media (orientation: portrait) {
       .app-header img {
-        width: 40dvw;
+        width: min(56dvw, 260px);
       }
     }
 
@@ -85,20 +89,47 @@
 
     nav.container-full .navbar {
       --nav-min-height: 6rem;
+      --sheet-expanded-h: clamp(310px, 46dvh, 365px);
+      --sheet-p: 0;
       --nav-background-color: var(--primary-color);
       --nav-box-shadow: 0px -2px 6px 5px color-mix(in srgb, var(--shadow-color, var(--black-color)) 25%, transparent);
       box-shadow: var(--nav-box-shadow);
       -webkit-box-shadow: var(--nav-box-shadow);
       -moz-box-shadow: var(--nav-box-shadow);
       background: var(--nav-background-color);
-      border-radius: 10vh 10vh 0 0;
+      border-radius: calc(4rem + 2rem * var(--sheet-p, 1)) calc(4rem + 2rem * var(--sheet-p, 1)) 0 0;
       min-height: var(--nav-min-height) !important;
+      height: calc(var(--sheet-expanded-h) - (var(--sheet-expanded-h) - var(--nav-min-height)) * var(--sheet-p, 1));
       z-index: 999;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 0;
+      overflow: visible;
+    }
+
+    nav.container-full .navbar.is-animating {
+      transition: height 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    nav.container-full .navbar-bar-items {
       display: flex;
       padding-inline: 2rem;
       justify-content: space-evenly;
       flex-wrap: nowrap;
       flex-direction: row;
+      align-items: center;
+      width: 100%;
+      min-height: var(--nav-min-height);
+      opacity: var(--nav-items-opacity, 0);
+      transform: scale(var(--nav-items-scale, 1));
+      transform-origin: center center;
+      pointer-events: auto;
+    }
+
+    nav.container-full .navbar[data-sheet-open="true"] .navbar-bar-items {
+      pointer-events: none;
     }
 
     nav.container-full .navbar .nav-link {
@@ -106,7 +137,7 @@
       font-weight: 900;
       border: none;
       font-size: 1.5em;
-      color: var(--white-color) !important;
+      color: #fbfbfb !important;
       position: relative;
       transition: all 0.2s;
       background: transparent;
@@ -127,11 +158,11 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -85%);
-      padding: 0.75em;
+      padding: 0.55em;
       border-radius: 50%;
-      background-color: var(--secondary-color-alt);
+      background-color: var(--bg-color);
       box-shadow: var(--nav-box-shadow);
-      border: 0.3rem solid var(--bg-color);
+      border: 0.25rem solid var(--primary-color);
       transition: all 0.1s;
     }
 
@@ -155,13 +186,26 @@
 
     nav.container-full .navbar-collapse {
       box-shadow: 0px -5px 4px 3px color-mix(in srgb, var(--shadow-color, var(--black-color)) 25%, transparent);
-      border-radius: 5vh 5vh 0 0;
+      border-radius: 4rem 4rem 0 0;
       bottom: 0;
       left: 0;
       padding-top: 2vh;
       position: absolute;
       width: 100%;
       background: var(--white-color);
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    nav.container-full .navbar-collapse.collapsing {
+      transition: height 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+
+    nav.container-full .navbar-collapse.show,
+    nav.container-full:has([data-bs-target="#navbarSupportedContent"][aria-expanded="true"]) .navbar-collapse {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     nav.container-full .navbar-collapse .navbar-more .nav-link {
@@ -181,7 +225,7 @@
       border-image-slice: 1;
     }
 
-    nav.container-full .navbar-collapse.show::before {
+    nav.container-full::before {
       content: '';
       z-index: -1;
       background: repeating-linear-gradient(
@@ -193,14 +237,27 @@
       );
       backdrop-filter: blur(3px);
       position: fixed;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      right: 0;
+      inset: 0;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.18s ease, visibility 0.18s ease;
+    }
+
+    nav.container-full:has([data-bs-target="#navbarSupportedContent"][aria-expanded="true"])::before {
+      opacity: 1;
+      visibility: visible;
     }
 
     body:has(.navbar-collapse.show) {
       overflow-y: hidden;
+    }
+
+    body.onboard-initial header,
+    body.onboard-initial #pwa-install-banner,
+    body.onboard-initial #app-view {
+      visibility: hidden;
+      pointer-events: none;
     }
   </style>
 </head>
@@ -228,7 +285,6 @@
   <header class="container pt-3 pb-2">
     <div class="app-header position-relative">
       <img src="./assets/img/logo.svg" alt="ArusLog Logo">
-      <h4 id="page-subtitle" class="text-center text-secondary fw-bold mb-1"></h4>
       <button id="btn-drive-reconnect" type="button" class="btn btn-sm rounded-pill d-none align-items-center gap-1 mt-1 px-3 py-1" style="font-size: 0.78rem; background: color-mix(in srgb, var(--primary-color) 12%, transparent); color: var(--primary-color); border: 1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);" aria-label="Sinkronkan ulang Google Drive">
         <i class="fas fa-rotate" aria-hidden="true"></i>
         <span class="drive-reconnect-label">Sync Drive</span>
@@ -251,10 +307,10 @@
 
   <main id="app-view" class="pb-5"></main>
 
-  <div style="height: 18dvh;"></div>
+  <div style="height: max(18dvh, 150px);"></div>
   <nav class="container-full row">
     <div class="col"></div>
-    <div class="col-xxl-3 col-lg-5 p-0 nav-container">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xxl-3 p-0 nav-container" style="max-width: 440px;">
       <div class="collapse navbar-collapse" id="navbarSupportedContent">
         <div class="navbar-more d-flex justify-content-around flex-column mb-3">
           <div class="d-flex align-items-center justify-content-between gap-2" style="padding-right: 2.5rem;">
@@ -269,28 +325,45 @@
           <a class="nav-link" href="#/rekening"><i class="fas fa-wallet"></i>&nbsp;&nbsp; Rekening</a>
           <a class="nav-link" href="#/wishlist"><i class="fas fa-star"></i>&nbsp;&nbsp; Wishlist</a>
           <a class="nav-link" href="#/analisis"><i class="fas fa-chart-line"></i>&nbsp;&nbsp; Analisis</a>
-          <a class="nav-link" href="#/databases"><i class="fas fa-server"></i>&nbsp;&nbsp; Basis Data</a>
+          <a class="nav-link" href="#/setting"><i class="fas fa-cog"></i>&nbsp;&nbsp; Setting</a>
         </div>
         <div style="height: 15dvh;"></div>
       </div>
-      <div class="navbar navbar-light">
-        <a href="#/transactions" class="nav-link my-tooltip" data-tooltip="Dashboard" aria-label="Dashboard">
-          <i class="fas fa-chart-pie"></i>
-        </a>
-        <div class="nav-link">
-          <a href="#/record" class="special my-tooltip" data-tooltip="Transaksi" aria-label="Catat Transaksi">
-            <i class="fas fa-money-bill-wave"></i>
-          </a>
+      <div class="navbar navbar-light" id="main-navbar" data-sheet-open="true">
+        <div id="nav-sheet-handle" class="nav-sheet-handle" role="button" tabindex="0" aria-label="Tarik untuk membuka atau menutup panel">
+          <span class="nav-sheet-pill"></span>
         </div>
-        <button class="nav-link my-tooltip" data-tooltip="Menu" type="button" data-bs-toggle="collapse"
-          data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
-          aria-label="Menu">
-          <i class="fas fa-bars"></i>
-        </button>
+        <div id="nav-sheet-body" class="nav-sheet-body" aria-hidden="true"></div>
+        <div class="navbar-bar-items">
+          <a href="#/transactions" class="nav-link my-tooltip" data-tooltip="Dashboard" aria-label="Dashboard">
+            <i class="fas fa-chart-pie"></i>
+          </a>
+          <div class="nav-link">
+            <a href="#/record" id="nav-record-btn" class="special my-tooltip" data-tooltip="Transaksi" aria-label="Catat Transaksi">
+              <img src="./assets/img/icon.svg" alt="Catat Transaksi" style="width: 1.35em; height: 1.35em; display: block;">
+            </a>
+          </div>
+          <button class="nav-link my-tooltip" data-tooltip="Menu" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
+            aria-label="Menu">
+            <i class="fas fa-bars"></i>
+          </button>
+        </div>
       </div>
     </div>
     <div class="col"></div>
   </nav>
+  <script>
+    if (sessionStorage.getItem('aruslog_sheet_dismissed') === '1' && location.hash && !location.hash.startsWith('#/onboarding')) {
+      var nb = document.getElementById('main-navbar');
+      if (nb) {
+        nb.style.setProperty('--sheet-p', '1');
+        nb.dataset.sheetOpen = 'false';
+      }
+    } else {
+      document.body.classList.add('onboard-initial');
+    }
+  </script>
 
   <noscript>
     <div class="alert alert-danger m-3">JavaScript harus diaktifkan untuk menggunakan ArusLog.</div>
@@ -304,6 +377,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/rangePlugin.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/highcharts.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/treemap.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/sankey.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/series-label.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/exporting.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/accessibility.js" crossorigin="anonymous"></script>
