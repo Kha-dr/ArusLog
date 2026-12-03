@@ -1,6 +1,6 @@
-import { JENIS_TRANSAKSI } from './config.js';
-import { escapeHtml } from './utils.js';
-import * as rekeningModel from './models/rekening.js';
+import { JENIS_TRANSAKSI } from '../config.js';
+import { escapeHtml } from '../utils.js';
+import * as rekeningModel from '../models/rekening.js';
 
 const VOICE_KEYWORDS = {
   pengeluaran: ['pengeluaran', 'beli', 'bayar', 'belanja', 'jajan', 'ongkos', 'keluar', 'pulsa', 'makan'],
@@ -23,8 +23,8 @@ const VOICE_STYLES = `
     right: 24px;
     width: 56px;
     height: 56px;
-    border-radius: 50%;
-    z-index: 1040;
+    border-radius: 1.25rem;
+    z-index: 1000;
     box-shadow: 0 4px 12px rgba(var(--primary-rgb, 4, 165, 229), 0.3);
     display: flex;
     align-items: center;
@@ -32,12 +32,13 @@ const VOICE_STYLES = `
     font-size: 1.3rem;
     cursor: pointer;
     border: none;
-    background: linear-gradient(135deg, var(--primary-color, #04a5e5), var(--primary-color-alt, #209fb5));
-    color: var(--white-color, #fbfbfb);
+    background: var(--primary-color, #04a5e5);
+    color: #fbfbfb;
     transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   }
 
   #voice-fab:hover {
+    background: var(--primary-color-alt, #209fb5);
     transform: translateY(-3px) scale(1.05);
     box-shadow: 0 6px 16px rgba(var(--primary-rgb, 4, 165, 229), 0.45);
   }
@@ -47,7 +48,7 @@ const VOICE_STYLES = `
   }
 
   #voice-fab.listening {
-    background: linear-gradient(135deg, var(--red-color, #d20f39), var(--tertiary-color-alt, #e64553));
+    background: var(--red-color, #d20f39);
     box-shadow: 0 0 0 0 rgba(var(--red-rgb, 210, 15, 57), 0.7);
     animation: aruslog-pulse-red 1.5s infinite;
   }
@@ -98,30 +99,28 @@ const VOICE_STYLES = `
   }
 
   .voice-overlay .voice-card {
-    background: linear-gradient(145deg, rgba(40, 42, 50, 0.92), rgba(25, 26, 30, 0.96));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-top: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 24px;
-    padding: 28px;
+    background: var(--bs-card-bg, #ffffff);
+    border: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.1));
+    border-radius: 2rem;
+    padding: 24px;
     width: 92%;
     max-width: 420px;
-    color: #fff;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    color: var(--black-color);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+    font-family: var(--font-stack);
   }
 
   .voice-overlay .voice-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
   }
 
   .voice-overlay #voice-title {
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    background: linear-gradient(90deg, #fff, #aaa);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    font-family: var(--font-head);
+    font-weight: 700;
+    color: var(--primary-color);
   }
 
   .voice-overlay .voice-wave-container {
@@ -129,20 +128,20 @@ const VOICE_STYLES = `
     justify-content: center;
     align-items: center;
     gap: 8px;
-    height: 70px;
+    height: 68px;
     cursor: pointer;
-    border-radius: 16px;
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 1.25rem;
+    background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent);
     transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.2s ease;
     padding: 10px;
-    margin-top: 16px;
+    margin-top: 14px;
     margin-bottom: 4px;
   }
 
   .voice-overlay .voice-wave-container:hover {
-    background: rgba(255, 255, 255, 0.05);
-    transform: scale(1.02);
+    background: color-mix(in srgb, var(--primary-color) 13%, transparent);
+    transform: scale(1.015);
   }
 
   .voice-overlay .voice-wave-container.listening .voice-wave-bar {
@@ -164,43 +163,41 @@ const VOICE_STYLES = `
   .voice-overlay .voice-wave-bar:nth-child(5) { animation-delay: 0.6s; }
 
   .voice-overlay .voice-transcript-container {
-    background: rgba(0, 0, 0, 0.25);
-    border-radius: 16px;
-    min-height: 70px;
+    background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+    border-radius: 1.25rem;
+    min-height: 68px;
     max-height: 130px;
     overflow-y: auto;
-    font-size: 1.1rem;
-    line-height: 1.6;
+    font-size: 1.05rem;
+    line-height: 1.55;
     text-align: center;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.1);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent);
+    color: var(--black-color);
     position: relative;
   }
 
   .voice-overlay #voice-transcript {
-    font-weight: 300;
-    letter-spacing: 0.3px;
+    font-weight: 500;
   }
 
   .voice-overlay .voice-status-feedback {
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    margin-top: 16px;
+    border-radius: 1.25rem;
+    background: color-mix(in srgb, var(--primary-color) 5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent);
+    margin-top: 14px;
     max-height: 300px;
     overflow-y: auto;
   }
 
   .voice-overlay #voice-actions {
-    margin-top: 20px;
+    margin-top: 16px;
   }
 
   .voice-overlay #voice-actions button {
-    border-radius: 50rem;
-    padding: 10px 20px;
-    font-size: 0.95rem;
+    border-radius: 1.1rem;
+    padding: 10px 18px;
+    font-size: 0.92rem;
     font-weight: 600;
-    letter-spacing: 0.5px;
     transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
     display: flex;
     align-items: center;
@@ -209,25 +206,38 @@ const VOICE_STYLES = `
   }
 
   .voice-overlay #voice-btn-cancel {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    color: #ddd;
+    background: transparent;
+    border: 1px solid var(--bs-border-color, rgba(128, 128, 128, 0.3));
+    color: var(--black-color);
   }
 
   .voice-overlay #voice-btn-cancel:hover {
-    background: rgba(255, 255, 255, 0.2);
-    color: #fff;
+    background: color-mix(in srgb, var(--black-color) 8%, transparent);
   }
 
   .voice-overlay #voice-btn-ok {
-    background: linear-gradient(135deg, var(--green-color, #40a02b), #20c997);
+    background: var(--primary-color, #04a5e5);
+    color: #fbfbfb;
     border: none;
-    box-shadow: 0 6px 15px rgba(var(--green-rgb, 64, 160, 43), 0.3);
   }
 
   .voice-overlay #voice-btn-ok:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(var(--green-rgb, 64, 160, 43), 0.4);
+    background: var(--primary-color-alt, #209fb5);
+  }
+
+  @supports (corner-shape: squircle) {
+    #voice-fab,
+    .voice-overlay .voice-card,
+    .voice-overlay .voice-wave-container,
+    .voice-overlay .voice-transcript-container,
+    .voice-overlay .voice-status-feedback,
+    .voice-overlay #voice-actions button,
+    .voice-overlay .voice-row {
+      corner-shape: squircle;
+    }
+    #voice-fab {
+      border-radius: 1.85rem;
+    }
   }
 
   @keyframes aruslog-voice-wave {
@@ -689,16 +699,16 @@ export function initVoice() {
     const formatRow = (icon, iconColor, label, val, { isHighlight = false, isTrustedHtml = false } = {}) => {
       if (!val) return '';
       const valStyle = isHighlight
-        ? 'color: var(--primary-color, #04a5e5); font-weight: 800; font-size: 1.15rem; text-shadow: 0 0 10px rgba(var(--primary-rgb, 4, 165, 229), 0.3);'
-        : 'color: #f8f9fa; font-weight: 500; font-size: 0.95rem;';
+        ? 'color: var(--primary-color, #04a5e5); font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums;'
+        : 'color: var(--black-color); font-weight: 600; font-size: 0.92rem;';
       const safeVal = isTrustedHtml ? val : escapeHtml(val);
 
       return `
-        <div class="d-flex justify-content-between align-items-center bg-dark p-2 px-3 rounded-3" style="background: rgba(0,0,0,0.3) !important;">
-          <div class="text-white-50 small d-flex align-items-center gap-2" style="font-size: 0.85rem;">
+        <div class="voice-row d-flex justify-content-between align-items-center p-2 px-3" style="border-radius: 0.95rem; background: color-mix(in srgb, var(--primary-color) 7%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 14%, transparent);">
+          <div class="text-muted small d-flex align-items-center gap-2" style="font-size: 0.84rem;">
             <i class="fas ${icon} fa-fw text-${iconColor}"></i> ${escapeHtml(label)}
           </div>
-          <div class="text-end text-wrap text-break" style="${valStyle} max-width: 60%; line-height: 1.2;">
+          <div class="text-end text-wrap text-break" style="${valStyle} max-width: 60%; line-height: 1.25;">
             ${safeVal}
           </div>
         </div>
@@ -714,9 +724,9 @@ export function initVoice() {
     };
 
     let html = `
-      <div class="d-flex align-items-center mb-3 pb-2" style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+      <div class="d-flex align-items-center mb-3 pb-2" style="border-bottom: 1px solid var(--bs-border-color);">
         <i class="fas fa-bolt text-warning me-2 fs-5"></i>
-        <h6 class="mb-0 fw-bold text-white" style="letter-spacing: 0.5px;">Hasil Deteksi</h6>
+        <h6 class="mb-0 fw-bold" style="color: var(--black-color);">Hasil Deteksi</h6>
       </div>
       <div class="d-flex flex-column gap-2">
     `;

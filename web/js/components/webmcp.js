@@ -1,7 +1,7 @@
-import * as transaksiModel from './models/transaksi.js';
-import * as rekeningModel from './models/rekening.js';
-import * as wishlistModel from './models/wishlist.js';
-import { formatDBDate } from './utils.js';
+import * as transaksiModel from '../models/transaksi.js';
+import * as rekeningModel from '../models/rekening.js';
+import * as wishlistModel from '../models/wishlist.js';
+import { formatDBDate } from '../utils.js';
 
 export const WEBMCP_SYSTEM_PROMPT = `
 You are a personal finance recording assistant connected to the ArusLog app via WebMCP tools.
@@ -730,8 +730,8 @@ const WebMCPToolDeleteWishlist = {
 function registerWithNativeMC(tools, resources) {
   if (isNativeMCRegistered) return true;
   const mc =
-    (typeof navigator !== 'undefined' && navigator.modelContext) ||
     (typeof document !== 'undefined' && document.modelContext) ||
+    (typeof navigator !== 'undefined' && navigator.modelContext) ||
     null;
 
   if (!mc) return false;
@@ -739,14 +739,18 @@ function registerWithNativeMC(tools, resources) {
   if (typeof mc.registerTool === 'function') {
     for (const tool of tools) {
       try {
-        mc.registerTool(tool);
+        Promise.resolve(mc.registerTool(tool)).catch((err) => {
+          console.warn('WebMCP tool registration rejected:', tool?.name, err);
+        });
       } catch (err) {
         console.warn('WebMCP tool registration failed:', tool?.name, err);
       }
     }
   } else if (typeof mc.provideContext === 'function') {
     try {
-      mc.provideContext({ tools });
+      Promise.resolve(mc.provideContext({ tools })).catch((err) => {
+        console.warn('WebMCP provideContext rejected:', err);
+      });
     } catch (err) {
       console.warn('WebMCP provideContext failed:', err);
     }
@@ -755,7 +759,9 @@ function registerWithNativeMC(tools, resources) {
   for (const res of resources) {
     if (typeof mc.registerResource === 'function') {
       try {
-        mc.registerResource(res);
+        Promise.resolve(mc.registerResource(res)).catch((err) => {
+          console.warn('WebMCP resource registration rejected:', err);
+        });
       } catch (err) {
         console.warn('WebMCP resource registration failed:', err);
       }
