@@ -22,7 +22,7 @@ Bun.serve({
 });
 
 console.log(
-  `KasIn MCP server listening on port ${port} ` +
+  `ArusLog MCP server listening on port ${port} ` +
     `(GOOGLE_CLIENT_ID=${env.GOOGLE_CLIENT_ID ? 'configured' : 'missing'}, ` +
     `GOOGLE_CLIENT_SECRET=${env.GOOGLE_CLIENT_SECRET ? 'configured' : 'missing'})`
 );

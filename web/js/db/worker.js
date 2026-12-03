@@ -1,10 +1,10 @@
 import sqlite3InitModule from 'https://cdn.jsdelivr.net/npm/@sqlite.org/sqlite-wasm@3.54.1-build1/dist/index.mjs';
 import { initSchemaStatements } from './schema.js';
 
-const SAHPOOL_DB_PATH = '/kasin.sqlite';
-const IDB_NAME = 'kasin-idb';
+const SAHPOOL_DB_PATH = '/aruslog.sqlite';
+const IDB_NAME = 'aruslog-idb';
 const IDB_STORE = 'db';
-const IDB_KEY = 'kasin.sqlite';
+const IDB_KEY = 'aruslog.sqlite';
 
 // "SQLite format 3\0"
 const SQLITE_HEADER = [

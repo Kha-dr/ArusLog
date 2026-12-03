@@ -4,7 +4,7 @@ import * as wishlistModel from './models/wishlist.js';
 import { formatDBDate } from './utils.js';
 
 export const WEBMCP_SYSTEM_PROMPT = `
-You are a personal finance recording assistant connected to the KasIn app via WebMCP tools.
+You are a personal finance recording assistant connected to the ArusLog app via WebMCP tools.
 Your job: convert short user input (text or receipt photo) into recorded transactions — accurately and fast, with minimal back-and-forth.
 
 === MANDATORY WORKFLOW ===
@@ -212,7 +212,7 @@ let loadRetryBound = false;
 
 function notifyDbUpdated() {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('kasin:db-updated'));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
   }
 }
 
@@ -347,7 +347,7 @@ function buildTransactionItemSchema() {
 const WebMCPToolCatatTransaksi = {
   name: 'catat_transaksi',
   description:
-    'Mencatat satu atau beberapa transaksi keuangan baru secara batch (Pemasukan, Pengeluaran, atau Pindah Buku) ke database KasIn. Wajib tampilkan rekap dan tunggu konfirmasi user sebelum memanggil tool ini.',
+    'Mencatat satu atau beberapa transaksi keuangan baru secara batch (Pemasukan, Pengeluaran, atau Pindah Buku) ke database ArusLog. Wajib tampilkan rekap dan tunggu konfirmasi user sebelum memanggil tool ini.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -783,9 +783,9 @@ export function registerWebMCP() {
 
   const resources = [
     {
-      uri: 'kasin://system_prompt',
+      uri: 'aruslog://system_prompt',
       name: 'system_prompt',
-      description: 'Prompt sistem dan aturan bisnis pencatatan keuangan KasIn untuk AI Assistant.',
+      description: 'Prompt sistem dan aturan bisnis pencatatan keuangan ArusLog untuk AI Assistant.',
       mimeType: 'text/plain',
       read: () => WEBMCP_SYSTEM_PROMPT
     }

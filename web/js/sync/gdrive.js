@@ -1,19 +1,19 @@
 import { db, saveAttachment, readAttachment } from '../db/client.js';
 import { GOOGLE_DRIVE_SCOPE, getGoogleClientId, getAuthRelayUrl } from '../config.js';
 
-const DRIVE_DB_FILENAME = 'kasin.sqlite';
+const DRIVE_DB_FILENAME = 'aruslog.sqlite';
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 
-const STORAGE_KEY_SNAPSHOT_TIME = 'kasin_drive_snapshot_time';
-const STORAGE_KEY_MODIFIED_TIME_LEGACY = 'kasin_drive_modified_time';
-const STORAGE_KEY_FILE_ID = 'kasin_drive_file_id';
-const STORAGE_KEY_DIRTY = 'kasin_drive_dirty';
-const STORAGE_KEY_APPLIED_DELTAS = 'kasin_applied_deltas';
-const STORAGE_KEY_PENDING_DELTAS = 'kasin_pending_deltas';
-const STORAGE_KEY_USER_PROFILE = 'kasin_google_profile';
-const SESSION_KEY_TOKEN = 'kasin_drive_access_token';
-const SESSION_KEY_EXPIRES_AT = 'kasin_drive_token_expires_at';
+const STORAGE_KEY_SNAPSHOT_TIME = 'aruslog_drive_snapshot_time';
+const STORAGE_KEY_MODIFIED_TIME_LEGACY = 'aruslog_drive_modified_time';
+const STORAGE_KEY_FILE_ID = 'aruslog_drive_file_id';
+const STORAGE_KEY_DIRTY = 'aruslog_drive_dirty';
+const STORAGE_KEY_APPLIED_DELTAS = 'aruslog_applied_deltas';
+const STORAGE_KEY_PENDING_DELTAS = 'aruslog_pending_deltas';
+const STORAGE_KEY_USER_PROFILE = 'aruslog_google_profile';
+const SESSION_KEY_TOKEN = 'aruslog_drive_access_token';
+const SESSION_KEY_EXPIRES_AT = 'aruslog_drive_token_expires_at';
 
 const COMPACT_THRESHOLD = 50;
 const AUTO_SAVE_DEBOUNCE_MS = 800;
@@ -252,7 +252,7 @@ function isOnline() {
 
 function updateStatus(text, variant = 'secondary') {
   if (typeof window !== 'undefined') {
-    window.KasInApp?.setDriveStatus?.(text, variant);
+    window.ArusLogApp?.setDriveStatus?.(text, variant);
   }
 }
 
@@ -261,7 +261,7 @@ function buildMultipartBody({ fileId = null, name, mimeType, blobOrBytes }) {
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const boundary = `kasin_${randomSuffix}`;
+  const boundary = `aruslog_${randomSuffix}`;
   const metadata = fileId
     ? { name, mimeType }
     : { name, mimeType, parents: ['appDataFolder'] };
@@ -706,7 +706,7 @@ export async function downloadFileBytes(fileId) {
 }
 
 /**
- * Pull kasin.sqlite snapshot and unseen delta_*.json files from Google Drive,
+ * Pull aruslog.sqlite snapshot and unseen delta_*.json files from Google Drive,
  * or initialize Drive from local DB if Drive has neither snapshot nor deltas.
  * @param {{ force?: boolean }} [options]
  * @returns {Promise<object>}
@@ -798,7 +798,7 @@ export async function pullIfNewer({ force = false } = {}) {
     updateStatus('Saved to Drive ✓', 'success');
 
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('kasin:db-updated'));
+      window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     }
 
     return {
@@ -873,7 +873,7 @@ export async function saveToDrive({ force = false } = {}) {
 }
 
 /**
- * Compact remote delta_*.json files into a fresh kasin.sqlite snapshot on Google Drive.
+ * Compact remote delta_*.json files into a fresh aruslog.sqlite snapshot on Google Drive.
  * @returns {Promise<object>}
  */
 export function compactSnapshot() {

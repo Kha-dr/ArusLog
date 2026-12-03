@@ -1,9 +1,9 @@
 {
-  "name": "kasin-mcp-server",
+  "name": "aruslog-mcp-server",
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Self-hostable stateless Cloudflare Worker Remote MCP server for KasIn v2 (Google Drive appDataFolder SSOT)",
+  "description": "Self-hostable stateless Cloudflare Worker Remote MCP server for ArusLog v2 (Google Drive appDataFolder SSOT)",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

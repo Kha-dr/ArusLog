@@ -1,6 +1,6 @@
 import { db } from './client.js';
 
-const HANDLE_IDB_NAME = 'kasin-local-handle';
+const HANDLE_IDB_NAME = 'aruslog-local-handle';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'active-sqlite';
 
@@ -113,7 +113,7 @@ export async function connectLocalSqliteFile() {
   return { name: handle.name || file.name };
 }
 
-export async function createLocalSqliteFile(suggestedName = 'kasin.sqlite') {
+export async function createLocalSqliteFile(suggestedName = 'aruslog.sqlite') {
   if (!isSaveFilePickerSupported()) {
     throw new Error('Browser tidak mendukung pembuatan file lokal langsung.');
   }

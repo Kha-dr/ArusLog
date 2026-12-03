@@ -14,7 +14,7 @@ import { signInGoogleWithProtection, guardLocalImportWhileSignedIn } from '../sy
 
 export const title = 'Databases & Sync';
 
-const STYLE_ID = 'kasin-databases-styles';
+const STYLE_ID = 'aruslog-databases-styles';
 const DATABASES_CSS = `
   .db-title {
     color: var(--primary-color);
@@ -308,7 +308,7 @@ async function handleDownloadCSV() {
   if (!isMounted) return;
   const lines = ['sep=,', CSV_COLS.map(quoteCSV).join(',')];
   for (const r of rows || []) lines.push(CSV_COLS.map((c) => quoteCSV(r[c])).join(','));
-  downloadBlob(new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }), `kasin_export_${formatStamp()}.csv`);
+  downloadBlob(new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }), `aruslog_export_${formatStamp()}.csv`);
   showAlert(`Berhasil mengekspor ${rows?.length || 0} transaksi ke CSV.`, 'success');
 }
 
@@ -344,7 +344,7 @@ async function handleImportCSV(event) {
       const res = await transaksiModel.updateTransaksi(item.id, item.payload);
       if (res?.changes > 0) updated += 1;
     }
-    window.dispatchEvent(new CustomEvent('kasin:db-updated'));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert(`Impor CSV selesai: ${updated} dari ${batch.length} transaksi diperbarui.`, 'success');
   } catch (err) {
     showAlert(`Gagal mengimpor CSV: ${err?.message || err}`, 'danger');
@@ -380,7 +380,7 @@ async function handleRestoreSqlite(event) {
     if (decision === 'overwrite_drive') {
       await gdrive.saveToDrive({ force: true });
     }
-    window.dispatchEvent(new CustomEvent('kasin:db-updated'));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert('Database SQLite berhasil dipulihkan.', 'success');
     refreshSyncStatus();
   } catch (err) {
@@ -559,7 +559,7 @@ export async function mount(container, _params) {
   $('#btn-download-sqlite')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
     const bytes = await db.exportDb();
     if (!isMounted) return;
-    downloadBlob(new Blob([bytes], { type: 'application/x-sqlite3' }), `kasin_backup_${formatStamp()}.sqlite`);
+    downloadBlob(new Blob([bytes], { type: 'application/x-sqlite3' }), `aruslog_backup_${formatStamp()}.sqlite`);
     showAlert('Backup SQLite berhasil diunduh.', 'success');
   }, 'Gagal mengunduh SQLite'));
   $('#db-sqlite-restore-file')?.addEventListener('change', handleRestoreSqlite);
@@ -581,7 +581,7 @@ export async function mount(container, _params) {
       await gdrive.saveToDrive({ force: true });
     }
     await refreshLocalFileUi();
-    window.dispatchEvent(new CustomEvent('kasin:db-updated'));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert(`Terhubung langsung ke ${res.name} (auto-save aktif).`, 'success');
   }, 'Gagal menghubungkan file SQLite lokal'));
   $('#btn-disconnect-local-sqlite')?.addEventListener('click', async () => {
@@ -599,18 +599,18 @@ export async function mount(container, _params) {
     if (!ok || !isMounted) return;
     await transaksiModel.reinitialize();
     if (!isMounted) return;
-    window.dispatchEvent(new CustomEvent('kasin:db-updated'));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert('Database berhasil di-reinitialize dengan Saldo Awal terbaru.', 'success');
   }, 'Gagal melakukan reinitialize'));
 
   dbUpdatedHandler = () => refreshSyncStatus();
-  window.addEventListener('kasin:db-updated', dbUpdatedHandler);
+  window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
   await refreshSyncStatus();
 }
 
 export function unmount() {
   isMounted = false;
-  if (dbUpdatedHandler) { window.removeEventListener('kasin:db-updated', dbUpdatedHandler); dbUpdatedHandler = null; }
+  if (dbUpdatedHandler) { window.removeEventListener('aruslog:db-updated', dbUpdatedHandler); dbUpdatedHandler = null; }
   if (datePicker) { try { datePicker.destroy(); } catch { /* ignore */ } datePicker = null; }
   if (rootContainer) { rootContainer.innerHTML = ''; rootContainer = null; }
 }

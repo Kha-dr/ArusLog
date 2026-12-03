@@ -1,7 +1,7 @@
-# KasIn
+# ArusLog
 
 <div align="center">
-  <img src="./web/assets/img/logo.png" alt="KasIn Logo" width="180" />
+  <img src="./web/assets/img/logo.svg" alt="ArusLog Logo" width="240" />
 
 Personal cashflow, multi-account, asset depreciation, and wishlist tracker that runs in your browser with optional Google Drive sync and an MCP server.
 
@@ -38,23 +38,23 @@ To host it yourself or set up your own Google Client ID, see [web/README.md](web
 
 ### Remote MCP Server (`mcp-server/`)
 
-Run with Docker using [`khad1r/kasin-mcp:latest`](https://hub.docker.com/r/khad1r/kasin-mcp):
+Run with Docker using [`khad1r/aruslog-mcp:latest`](https://hub.docker.com/r/khad1r/aruslog-mcp):
 
 ```bash
 docker run -d \
-  --name kasin-mcp \
+  --name aruslog-mcp \
   -p 8787:8787 \
   -e GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com \
   -e GOOGLE_CLIENT_SECRET=your-client-secret \
-  khad1r/kasin-mcp:latest
+  khad1r/aruslog-mcp:latest
 ```
 
 Or with Docker Compose:
 
 ```yaml
 services:
-  kasin-mcp:
-    image: khad1r/kasin-mcp:latest
+  aruslog-mcp:
+    image: khad1r/aruslog-mcp:latest
     ports:
       - "8787:8787"
     environment:

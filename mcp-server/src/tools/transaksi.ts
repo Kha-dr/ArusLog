@@ -430,10 +430,10 @@ export function executeGetKelompok(db: Database): unknown {
 export const TRANSAKSI_TOOLS: McpToolDefinition[] = [
   {
     name: 'catat_transaksi',
-    description: `Mencatat transaksi keuangan baru (Pemasukan, Pengeluaran, atau Pindah Buku) ke sistem KasIn.
+    description: `Mencatat transaksi keuangan baru (Pemasukan, Pengeluaran, atau Pindah Buku) ke sistem ArusLog.
 
 ⚠️ RESTRICTION & MANDATORY WORKFLOW (WAJIB DIBACA & DIIKUTI):
-1. WAJIB MEMAHAMI SYSTEM PROMPT: AI wajib selalu mengetahui dan mengikuti panduan lengkap dari resource system_prompt (kasin://system_prompt).
+1. WAJIB MEMAHAMI SYSTEM PROMPT: AI wajib selalu mengetahui dan mengikuti panduan lengkap dari resource system_prompt (aruslog://system_prompt).
 2. DILARANG EKSEKUSI LANGSUNG: DILARANG memanggil tool ini pada giliran pertama saat user baru memberikan rincian/struk belanja atau sebelum konfirmasi user.
 3. TAHAPAN WAJIB SEBELUM EKSEKUSI:
   a. Panggil "get_rekening" & "get_kelompok" secara fresh pada setiap turn (DILARANG pakai ID dari ingatan/turn sebelumnya).
@@ -464,7 +464,7 @@ Aturan Tampilan Kolom Rekap:
 - Relate & Attachment: Kolom opsional (dapat dihapus jika tidak digunakan).
 - Tuliskan catatan asumsi singkat di bawah code block jika ada (misal: prorata diskon atau default account).
 
-ATURAN BISNIS PENTING DARI SYSTEM PROMPT (kasin://system_prompt):
+ATURAN BISNIS PENTING DARI SYSTEM PROMPT (aruslog://system_prompt):
 1. DEFAULT REKENING (jika user tidak menyebutkan secara eksplisit; pakai contoh di bawah jika ada di get_rekening(), jika tidak pilih rekening e-wallet/tunai/bank/harta yang paling sesuai dari hasil get_rekening()):
   - Makanan / minimarket / kantin / obat → ShopeePay
   - Ojek / GoFood / Gojek → GoPay

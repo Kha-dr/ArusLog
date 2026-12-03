@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE_NAME: khad1r/kasin-mcp
+  IMAGE_NAME: khad1r/aruslog-mcp
 
 jobs:
   build:

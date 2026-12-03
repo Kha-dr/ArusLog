@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <linearGradient id="arusIconA" x1="12" y1="16" x2="72" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#04a5e5" />
+      <stop offset="100%" stop-color="#209fb5" />
+    </linearGradient>
+    <linearGradient id="arusIconB" x1="14" y1="42" x2="74" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#74c7ec" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#04a5e5" stop-opacity="0.96" />
+    </linearGradient>
+  </defs>
+
+  <path d="M12 56 C19 25, 41 19, 57 35 C63 41, 60 50, 51 47 C39 43, 30 49, 23 64 C18 73, 9 66, 12 56 Z" fill="url(#arusIconA)" />
+  <path d="M19 68 C29 51, 45 47, 63 56 C71 60, 69 71, 60 73 C46 76, 36 74, 27 78 C19 81, 15 74, 19 68 Z" fill="url(#arusIconB)" />
+
+  <rect x="71" y="25" width="15" height="7" rx="3.5" fill="#f9e2af" />
+  <rect x="71" y="37" width="11" height="7" rx="3.5" fill="#74c7ec" />
+  <circle cx="74.5" cy="52.5" r="3.5" fill="#04a5e5" />
+</svg>

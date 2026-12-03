@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'kasin-pwa-dev';
+const CACHE_VERSION = 'aruslog-pwa-dev';
 const SHARED_FILES_CACHE = 'shared-files';
 const IS_LOCAL_DEV = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
 
@@ -8,7 +8,8 @@ const PRECACHE_URLS = [
   './privacy.html',
   './favicon.ico',
   './assets/css/style.css',
-  './assets/img/logo.png',
+  './assets/img/logo.svg',
+  './assets/img/icon.svg',
   './js/app.js',
   './js/config.js',
   './js/utils.js',

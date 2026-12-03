@@ -286,7 +286,7 @@ function initGoogleAuthButton() {
     }
   });
 
-  window.addEventListener('kasin:db-updated', syncGoogleAuthButton);
+  window.addEventListener('aruslog:db-updated', syncGoogleAuthButton);
 }
 
 function syncDriveReconnectPill() {
@@ -346,7 +346,7 @@ function initDriveReconnectPill() {
       syncDriveReconnectPill();
     }
   });
-  window.addEventListener('kasin:db-updated', syncDriveReconnectPill);
+  window.addEventListener('aruslog:db-updated', syncDriveReconnectPill);
 }
 
 function setupPwaInstall() {
@@ -365,7 +365,7 @@ function setupPwaInstall() {
 
   window.addEventListener('beforeinstallprompt', (e) => {
     deferredInstallPrompt = e;
-    if (sessionStorage.getItem('kasin_install_dismissed') !== '1') {
+    if (sessionStorage.getItem('aruslog_install_dismissed') !== '1') {
       setBannerVisible(true);
     }
   });
@@ -379,7 +379,7 @@ function setupPwaInstall() {
   });
 
   dismissBtn?.addEventListener('click', () => {
-    sessionStorage.setItem('kasin_install_dismissed', '1');
+    sessionStorage.setItem('aruslog_install_dismissed', '1');
     setBannerVisible(false);
   });
 
@@ -392,7 +392,7 @@ function setupPwaInstall() {
 function initThemeToggle() {
   const btn = document.getElementById('btn-theme-toggle');
   const metaTheme = document.getElementById('meta-theme-color');
-  const THEME_KEY = 'kasin_theme';
+  const THEME_KEY = 'aruslog_theme';
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
 
   const applyTheme = (theme) => {
@@ -441,7 +441,7 @@ async function bootstrap() {
     console.error('Database initialization failed:', initResult);
     showAlert(`Gagal menginisialisasi basis data lokal: ${initResult?.message || 'Kesalahan tidak diketahui'}`, 'danger');
   } else if (initResult?.schema?.newerThanSupported) {
-    showAlert('Basis data menggunakan skema lebih baru dari versi aplikasi ini. Silakan perbarui / muat ulang KasIn.', 'warning');
+    showAlert('Basis data menggunakan skema lebih baru dari versi aplikasi ini. Silakan perbarui / muat ulang ArusLog.', 'warning');
   }
 
   initVoice();
@@ -455,13 +455,13 @@ async function bootstrap() {
     gdrive.trySilentRefresh().catch(() => {});
   }
 
-  if (!localStorage.getItem('kasin_onboarded')) {
+  if (!localStorage.getItem('aruslog_onboarded')) {
     try {
       const existingAccounts = await rekeningModel.getAll();
       if (existingAccounts.length === 0 && !gdrive.isSignedIn()) {
         window.location.replace('#/onboarding');
       } else {
-        localStorage.setItem('kasin_onboarded', '1');
+        localStorage.setItem('aruslog_onboarded', '1');
       }
     } catch {
       // Ignore check errors
@@ -477,7 +477,7 @@ async function bootstrap() {
   registerServiceWorker();
 }
 
-window.KasInApp = {
+window.ArusLogApp = {
   setDriveStatus,
   navigate,
   getCurrentRoute

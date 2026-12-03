@@ -34,11 +34,11 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VER="${GITHUB_REF_NAME#v}"
-            CACHE_VER="kasin-pwa-${GITHUB_REF_NAME}"
+            CACHE_VER="aruslog-pwa-${GITHUB_REF_NAME}"
           else
             BASE_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v2.0.0")
             VER="${BASE_TAG#v}-${SHORT_SHA}"
-            CACHE_VER="kasin-pwa-${SHORT_SHA}"
+            CACHE_VER="aruslog-pwa-${SHORT_SHA}"
           fi
           sed -i "s/const CACHE_VERSION = '.*';/const CACHE_VERSION = '${CACHE_VER}';/" web/sw.js
           sed -i "s/export const APP_VERSION = '.*';/export const APP_VERSION = '${VER}';/" web/js/config.js

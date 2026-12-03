@@ -14,7 +14,7 @@ const VOICE_KEYWORDS = {
   preps: ['dari', 'ke', 'di', 'pakai', 'untuk', 'dengan', 'menggunakan', 'masuk']
 };
 
-const VOICE_STYLE_ID = 'kasin-voice-styles';
+const VOICE_STYLE_ID = 'aruslog-voice-styles';
 
 const VOICE_STYLES = `
   #voice-fab {
@@ -49,7 +49,7 @@ const VOICE_STYLES = `
   #voice-fab.listening {
     background: linear-gradient(135deg, var(--red-color, #d20f39), var(--tertiary-color-alt, #e64553));
     box-shadow: 0 0 0 0 rgba(var(--red-rgb, 210, 15, 57), 0.7);
-    animation: kasin-pulse-red 1.5s infinite;
+    animation: aruslog-pulse-red 1.5s infinite;
   }
 
   @media (orientation: portrait) {
@@ -58,7 +58,7 @@ const VOICE_STYLES = `
     }
   }
 
-  @keyframes kasin-pulse-red {
+  @keyframes aruslog-pulse-red {
     0% {
       transform: scale(0.95);
       box-shadow: 0 0 0 0 rgba(var(--red-rgb, 210, 15, 57), 0.7);
@@ -146,7 +146,7 @@ const VOICE_STYLES = `
   }
 
   .voice-overlay .voice-wave-container.listening .voice-wave-bar {
-    animation: kasin-voice-wave 1.2s infinite ease-in-out;
+    animation: aruslog-voice-wave 1.2s infinite ease-in-out;
     box-shadow: 0 0 10px rgba(var(--primary-rgb, 4, 165, 229), 0.6);
   }
 
@@ -230,7 +230,7 @@ const VOICE_STYLES = `
     box-shadow: 0 8px 20px rgba(var(--green-rgb, 64, 160, 43), 0.4);
   }
 
-  @keyframes kasin-voice-wave {
+  @keyframes aruslog-voice-wave {
     0%, 100% {
       height: 12px;
     }
@@ -629,7 +629,7 @@ export function initVoice() {
 
   injectVoiceDOM();
   refreshAccounts();
-  window.addEventListener('kasin:db-updated', refreshAccounts);
+  window.addEventListener('aruslog:db-updated', refreshAccounts);
 
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceFab = document.querySelector('#voice-fab');

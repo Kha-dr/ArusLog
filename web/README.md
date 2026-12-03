@@ -1,6 +1,6 @@
-# KasIn Web App (`web/`)
+# ArusLog Web App (`web/`)
 
-Static browser app for KasIn. No build step required.
+Static browser app for ArusLog. No build step required.
 
 ## Hosting
 
@@ -18,7 +18,7 @@ If you use Google Drive sync, add your site's origin to **Authorized JavaScript 
 2. Set **Build output directory** to `web` and optionally add a `GOOGLE_CLIENT_ID` env var.
 3. Set **Build command** to:
    ```bash
-   sed -i "s/const CACHE_VERSION = '.*';/const CACHE_VERSION = 'kasin-pwa-${CF_PAGES_COMMIT_SHA:0:7}';/" web/sw.js && sed -i "s|export const DEFAULT_GOOGLE_CLIENT_ID = '.*';|export const DEFAULT_GOOGLE_CLIENT_ID = '${GOOGLE_CLIENT_ID}';|" web/js/config.js
+   sed -i "s/const CACHE_VERSION = '.*';/const CACHE_VERSION = 'aruslog-pwa-${CF_PAGES_COMMIT_SHA:0:7}';/" web/sw.js && sed -i "s|export const DEFAULT_GOOGLE_CLIENT_ID = '.*';|export const DEFAULT_GOOGLE_CLIENT_ID = '${GOOGLE_CLIENT_ID}';|" web/js/config.js
    ```
 
 ### Local Dev
@@ -45,5 +45,5 @@ Open `http://localhost:3000`.
 
 ## Local Files & Backups
 
-- **Direct `.sqlite` file (Chromium):** Link an existing `.sqlite` file or create a new `kasin.sqlite` during onboarding or in **Basis Data** (`#/databases`).
+- **Direct `.sqlite` file (Chromium):** Link an existing `.sqlite` file or create a new `aruslog.sqlite` during onboarding or in **Basis Data** (`#/databases`).
 - **Export / Restore:** Export `.sqlite` or CSV backups, or restore a `.sqlite` file from **Basis Data** (`#/databases`).

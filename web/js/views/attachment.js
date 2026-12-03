@@ -45,7 +45,7 @@ function renderErrorCard(container, message) {
           <div class="alert alert-danger py-2 px-3 small mb-3 text-start">
             <i class="fas fa-exclamation-triangle me-1"></i> ${escapeHtml(message)}
           </div>
-          <a href="#/transactions" class="btn btn-outline-secondary btn-sm w-100 mt-2">Buka KasIn</a>
+          <a href="#/transactions" class="btn btn-outline-secondary btn-sm w-100 mt-2">Buka ArusLog</a>
         </div>
       </div>
     </div>
@@ -105,7 +105,7 @@ export async function mount(container, params = new URLSearchParams()) {
               <i class="fas fa-info-circle me-1"></i> Lampiran tersimpan untuk Transaksi #${escapeHtml(formattedId)}.
             </div>
             <a href="#/transactions?id=${encodeURIComponent(tx.id)}" class="btn btn-primary w-100">Lihat Transaksi</a>
-            <a href="#/transactions" class="btn btn-outline-secondary btn-sm w-100 mt-2">Buka KasIn</a>
+            <a href="#/transactions" class="btn btn-outline-secondary btn-sm w-100 mt-2">Buka ArusLog</a>
           </div>
         </div>
       </div>
@@ -162,7 +162,7 @@ export async function mount(container, params = new URLSearchParams()) {
         review: tx.review ?? null
       });
 
-      window.dispatchEvent(new CustomEvent('kasin:db-updated', { detail: { source: 'attachment', id: tx.id } }));
+      window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'attachment', id: tx.id } }));
 
       if (signal.aborted) return;
       uploadSection?.classList.add('d-none');

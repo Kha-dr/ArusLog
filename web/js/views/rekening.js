@@ -348,7 +348,7 @@ async function handleFormSubmit(event) {
       showAlert('Rekening baru berhasil ditambahkan.', 'success');
     }
     rootContainer?.querySelector('#rekening-dialog')?.close();
-    window.dispatchEvent(new CustomEvent('kasin:db-updated', { detail: { source: 'rekening' } }));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'rekening' } }));
   } catch (err) {
     console.error('Failed saving rekening:', err);
     showAlert(`Gagal menyimpan rekening: ${err.message || err}`, 'danger');
@@ -760,7 +760,7 @@ export async function mount(container, _params) {
   dbUpdatedHandler = () => {
     refreshData();
   };
-  window.addEventListener('kasin:db-updated', dbUpdatedHandler);
+  window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
 
   await refreshData();
 }
@@ -768,7 +768,7 @@ export async function mount(container, _params) {
 export function unmount() {
   isMounted = false;
   if (dbUpdatedHandler) {
-    window.removeEventListener('kasin:db-updated', dbUpdatedHandler);
+    window.removeEventListener('aruslog:db-updated', dbUpdatedHandler);
     dbUpdatedHandler = null;
   }
   if (dtTable) {

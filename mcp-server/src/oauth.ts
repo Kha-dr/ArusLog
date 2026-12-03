@@ -134,11 +134,11 @@ export async function handleOAuthRegister(
     redirectUris.push(item);
   }
 
-  const clientName = typeof body.client_name === 'string' ? body.client_name : 'KasIn MCP Client';
+  const clientName = typeof body.client_name === 'string' ? body.client_name : 'ArusLog MCP Client';
 
   return jsonResponse(
     {
-      client_id: env.GOOGLE_CLIENT_ID || 'kasin-mcp-client',
+      client_id: env.GOOGLE_CLIENT_ID || 'aruslog-mcp-client',
       client_id_issued_at: Math.floor(Date.now() / 1000),
       client_name: clientName,
       redirect_uris: redirectUris,

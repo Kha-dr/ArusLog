@@ -203,7 +203,7 @@ function renderItems(items) {
 }
 
 async function handleShare(item) {
-  const shareTitle = item.nama || 'Wishlist KasIn';
+  const shareTitle = item.nama || 'Wishlist ArusLog';
   const hargaStr = item.harga_estimasi ? `Estimasi: ${formatIDR(item.harga_estimasi)}` : '';
   const textParts = [shareTitle, hargaStr, item.catatan || ''].filter(Boolean);
   const text = textParts.join('\n');
@@ -259,7 +259,7 @@ async function handleDelete(item) {
     await wishlistModel.deleteWishlist(item.id);
     closeDialog();
     showAlert('Item wishlist berhasil dihapus.', 'success');
-    window.dispatchEvent(new CustomEvent('kasin:db-updated', { detail: { source: 'wishlist' } }));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'wishlist' } }));
   } catch (err) {
     console.error('Failed deleting wishlist:', err);
     showAlert(`Gagal menghapus wishlist: ${err.message || err}`, 'danger');
@@ -302,7 +302,7 @@ async function handleFormSubmit(event) {
     }
 
     closeDialog();
-    window.dispatchEvent(new CustomEvent('kasin:db-updated', { detail: { source: 'wishlist' } }));
+    window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'wishlist' } }));
   } catch (err) {
     console.error('Failed saving wishlist:', err);
     showAlert(`Gagal menyimpan wishlist: ${err.message || err}`, 'danger');
@@ -486,7 +486,7 @@ export async function mount(container, params) {
   dbUpdatedHandler = () => {
     refreshData();
   };
-  window.addEventListener('kasin:db-updated', dbUpdatedHandler);
+  window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
 
   await refreshData();
   if (!isMounted) return;
@@ -504,7 +504,7 @@ export async function mount(container, params) {
 export function unmount() {
   isMounted = false;
   if (dbUpdatedHandler) {
-    window.removeEventListener('kasin:db-updated', dbUpdatedHandler);
+    window.removeEventListener('aruslog:db-updated', dbUpdatedHandler);
     dbUpdatedHandler = null;
   }
   closeDialog();

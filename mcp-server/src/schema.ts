@@ -42,7 +42,7 @@ const REKENING_MIGRATION_COLUMNS: ReadonlyArray<{ name: string; ddl: string }> =
 ];
 
 /**
- * SQLite schema definitions for KasIn v2.
+ * SQLite schema definitions for ArusLog v2.
  * 1:1 parity with `web/js/db/schema.js`.
  */
 export const SCHEMA_STATEMENTS: readonly string[] = [

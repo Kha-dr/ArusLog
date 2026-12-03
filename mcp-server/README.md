@@ -1,6 +1,6 @@
-# KasIn Remote MCP Server (`mcp-server/`)
+# ArusLog Remote MCP Server (`mcp-server/`)
 
-Stateless MCP server (`POST /mcp`) for **Claude Web**, **Gemini Web**, and **Cloudflare MCP Portal**. Your `kasin.sqlite` file stays in your own Google Drive `appDataFolder` — the server doesn't store user tokens or databases.
+Stateless MCP server (`POST /mcp`) for **Claude Web**, **Gemini Web**, and **Cloudflare MCP Portal**. Your `aruslog.sqlite` file stays in your own Google Drive `appDataFolder` — the server doesn't store user tokens or databases.
 
 ## Prerequisites
 
@@ -41,19 +41,19 @@ curl https://<your-worker-subdomain>.workers.dev/health
 
 ```bash
 docker run -d \
-  --name kasin-mcp \
+  --name aruslog-mcp \
   -p 8787:8787 \
   -e GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com \
   -e GOOGLE_CLIENT_SECRET=your-client-secret \
-  khad1r/kasin-mcp:latest
+  khad1r/aruslog-mcp:latest
 ```
 
-Or with Docker Compose (`khad1r/kasin-mcp:latest`):
+Or with Docker Compose (`khad1r/aruslog-mcp:latest`):
 
 ```yaml
 services:
-  kasin-mcp:
-    image: khad1r/kasin-mcp:latest
+  aruslog-mcp:
+    image: khad1r/aruslog-mcp:latest
     ports:
       - "${PORT:-8787}:8787"
     environment:

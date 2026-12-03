@@ -1,5 +1,5 @@
 const ATTACHMENTS_DIR = 'attachments';
-const ATTACHMENTS_IDB_NAME = 'kasin-attachments';
+const ATTACHMENTS_IDB_NAME = 'aruslog-attachments';
 const ATTACHMENTS_IDB_STORE = 'files';
 
 let workerPort = null;
@@ -14,7 +14,7 @@ function handleWorkerMessage(event) {
   if (data.broadcast === 'db-updated') {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('kasin:db-updated', {
+        new CustomEvent('aruslog:db-updated', {
           detail: { source: 'shared-worker', method: data.method }
         })
       );
@@ -45,7 +45,7 @@ function getPort() {
   if (!workerPort) {
     const workerUrl = new URL('./worker.js', import.meta.url);
     if (typeof SharedWorker !== 'undefined') {
-      const shared = new SharedWorker(workerUrl, { type: 'module', name: 'kasin-sqlite' });
+      const shared = new SharedWorker(workerUrl, { type: 'module', name: 'aruslog-sqlite' });
       workerOwner = shared;
       workerPort = shared.port;
       workerPort.addEventListener('message', handleWorkerMessage);

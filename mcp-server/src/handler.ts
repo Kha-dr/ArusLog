@@ -139,7 +139,7 @@ async function handleMcpRequest(request: Request, origin: string): Promise<Respo
           prompts: { listChanged: false }
         },
         serverInfo: {
-          name: 'kasin-mcp-server',
+          name: 'aruslog-mcp-server',
           version: '2.0.0'
         }
       });
@@ -158,7 +158,7 @@ async function handleMcpRequest(request: Request, origin: string): Promise<Respo
     case 'tools/call': {
       const accessToken = extractBearerToken(request);
       if (!accessToken) {
-        return unauthorizedResponse(origin, 'Bearer access token is required to call KasIn tools.');
+        return unauthorizedResponse(origin, 'Bearer access token is required to call ArusLog tools.');
       }
 
       const toolName = typeof params.name === 'string' ? params.name : '';
@@ -223,13 +223,13 @@ async function handleMcpRequest(request: Request, origin: string): Promise<Respo
 
     case 'resources/read': {
       const uri = typeof params.uri === 'string' ? params.uri : '';
-      if (uri !== 'kasin://system_prompt') {
+      if (uri !== 'aruslog://system_prompt') {
         return jsonRpcError(id, -32602, `Resource not found: ${uri}`);
       }
       return jsonRpcResult(id, {
         contents: [
           {
-            uri: 'kasin://system_prompt',
+            uri: 'aruslog://system_prompt',
             mimeType: 'text/plain',
             text: SYSTEM_PROMPT_TEXT
           }
@@ -249,7 +249,7 @@ async function handleMcpRequest(request: Request, origin: string): Promise<Respo
         return jsonRpcError(id, -32602, `Prompt not found: ${name}`);
       }
       return jsonRpcResult(id, {
-        description: 'Panduan lengkap AI Assistant untuk mencatat transaksi KasIn.',
+        description: 'Panduan lengkap AI Assistant untuk mencatat transaksi ArusLog.',
         messages: [
           {
             role: 'user',
@@ -299,7 +299,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   if (request.method === 'GET' && path === '/health') {
     return jsonResponse({
       status: 'ok',
-      service: 'kasin-mcp-server',
+      service: 'aruslog-mcp-server',
       stateless: true
     });
   }

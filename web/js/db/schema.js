@@ -1,5 +1,5 @@
 /**
- * SQLite schema definitions and versioned migrations for KasIn v2.
+ * SQLite schema definitions and versioned migrations for ArusLog v2.
  * Uses `IF NOT EXISTS` guards so both fresh and imported `.sqlite` files work seamlessly.
  */
 

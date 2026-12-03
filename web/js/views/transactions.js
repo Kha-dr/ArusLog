@@ -73,7 +73,7 @@ function destroyCharts() {
 
 function cleanupResources() {
   if (dbUpdatedHandler) {
-    window.removeEventListener('kasin:db-updated', dbUpdatedHandler);
+    window.removeEventListener('aruslog:db-updated', dbUpdatedHandler);
     dbUpdatedHandler = null;
   }
   const dialogEl = document.querySelector('#tx-detail-dialog');
@@ -1071,7 +1071,7 @@ export async function mount(container, params = new URLSearchParams()) {
         review: FORM.review.value.trim() || null
       });
 
-      window.dispatchEvent(new CustomEvent('kasin:db-updated', { detail: { source: 'review', id: currentDialogTx.id } }));
+      window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'review', id: currentDialogTx.id } }));
       showAlert('Review & lampiran berhasil disimpan.', 'success');
       MODAL.close();
       await refreshDashboard();
@@ -1120,7 +1120,7 @@ export async function mount(container, params = new URLSearchParams()) {
   dbUpdatedHandler = () => {
     refreshDashboard();
   };
-  window.addEventListener('kasin:db-updated', dbUpdatedHandler);
+  window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
 
   await refreshDashboard();
 

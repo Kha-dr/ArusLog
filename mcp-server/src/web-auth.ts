@@ -1,7 +1,7 @@
 import { type OAuthEnv } from './oauth.js';
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const COOKIE_NAME = 'kasin_rt';
+const COOKIE_NAME = 'aruslog_rt';
 const COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 365;
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -59,7 +59,7 @@ function jsonResponse(
 async function deriveAesKey(secret: string): Promise<CryptoKey> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(`kasin-web-auth-v1:${secret}`)
+    new TextEncoder().encode(`aruslog-web-auth-v1:${secret}`)
   );
   return crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }

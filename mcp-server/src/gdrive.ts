@@ -1,4 +1,4 @@
-const DRIVE_DB_FILENAME = 'kasin.sqlite';
+const DRIVE_DB_FILENAME = 'aruslog.sqlite';
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 const SQLITE_MIME_TYPE = 'application/x-sqlite3';
@@ -129,7 +129,7 @@ function buildMultipartBody(
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
       : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const boundary = `kasin_${randomSuffix}`;
+  const boundary = `aruslog_${randomSuffix}`;
 
   const metadata = fileId
     ? { name, mimeType }
@@ -242,7 +242,7 @@ export async function saveSqliteToDrive(
     }
   } else if (remoteFile) {
     throw new ConflictError(
-      'Optimistic lock conflict: kasin.sqlite already exists in Google Drive appDataFolder.'
+      'Optimistic lock conflict: aruslog.sqlite already exists in Google Drive appDataFolder.'
     );
   }
 

@@ -1,5 +1,5 @@
 export const SYSTEM_PROMPT_TEXT = `
-You are a personal finance recording assistant connected to the KasIn app via MCP tools.
+You are a personal finance recording assistant connected to the ArusLog app via MCP tools.
 Your job: convert short user input (text or receipt photo) into recorded transactions — accurately and fast, with minimal back-and-forth.
 
 === MANDATORY WORKFLOW ===
@@ -202,9 +202,9 @@ ASK ONLY IF truly cannot be assumed and not limited to below:
 
 export const MCP_RESOURCES = [
   {
-    uri: 'kasin://system_prompt',
+    uri: 'aruslog://system_prompt',
     name: 'system_prompt',
-    description: 'Prompt sistem dan aturan bisnis pencatatan keuangan KasIn untuk AI Assistant.',
+    description: 'Prompt sistem dan aturan bisnis pencatatan keuangan ArusLog untuk AI Assistant.',
     mimeType: 'text/plain'
   }
 ];
@@ -212,7 +212,7 @@ export const MCP_RESOURCES = [
 export const MCP_PROMPTS = [
   {
     name: 'Transaksi',
-    description: 'Panduan lengkap AI Assistant untuk mencatat transaksi KasIn.',
+    description: 'Panduan lengkap AI Assistant untuk mencatat transaksi ArusLog.',
     arguments: []
   }
 ];

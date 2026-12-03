@@ -12,9 +12,9 @@ import {
 
 export const title = 'Selamat Datang';
 
-export const ONBOARDED_KEY = 'kasin_onboarded';
+export const ONBOARDED_KEY = 'aruslog_onboarded';
 
-const STYLE_ID = 'kasin-onboarding-styles';
+const STYLE_ID = 'aruslog-onboarding-styles';
 const ONBOARDING_CSS = `
   body.onboard-mode {
     background-color: var(--primary-color) !important;
@@ -122,7 +122,7 @@ export async function mount(container) {
   container.innerHTML = `
     <div class="onboard-wrapper">
       <div class="main-logo">
-        <img src="./assets/img/logo.png" alt="KasIn Logo">
+        <img src="./assets/img/logo.svg" alt="ArusLog Logo">
       </div>
       <div class="onboard-sheet">
         <div style="width: 44px; height: 4px; border-radius: 999px; background-color: color-mix(in srgb, var(--primary-color) 28%, transparent);" class="mb-2"></div>
@@ -231,8 +231,8 @@ export async function mount(container) {
     }
     btnNew.disabled = true;
     try {
-      const res = await createLocalSqliteFile('kasin.sqlite');
-      window.dispatchEvent(new CustomEvent('kasin:db-updated', { detail: { source: 'local-file' } }));
+      const res = await createLocalSqliteFile('aruslog.sqlite');
+      window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'local-file' } }));
       showAlert(`Database baru dibuat & terhubung: ${res.name}`, 'success');
       finishOnboarding('#/rekening');
     } catch (err) {

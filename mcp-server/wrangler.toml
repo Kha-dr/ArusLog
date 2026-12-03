@@ -1,4 +1,4 @@
-name = "kasin-mcp-server"
+name = "aruslog-mcp-server"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 

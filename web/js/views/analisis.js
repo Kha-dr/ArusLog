@@ -2,9 +2,9 @@ import { escapeHtml, formatIDR, formatDBDate, showAlert } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import { db } from '../db/client.js';
 
-const PRESET_STORAGE_KEY = 'kasin_analisis_presets_v1';
+const PRESET_STORAGE_KEY = 'aruslog_analisis_presets_v1';
 const DEFAULT_CHART_TARGET = 'chart';
-const STYLE_ID = 'kasin-analisis-styles';
+const STYLE_ID = 'aruslog-analisis-styles';
 const ANALISIS_CSS = `
   .analisis-title {
     color: var(--primary-color);
@@ -1444,7 +1444,7 @@ export async function mount(container, _params) {
   registerWebMCPAnalytics();
 
   window.addEventListener(
-    'kasin:db-updated',
+    'aruslog:db-updated',
     async () => {
       await loadPresets();
       if (!isMounted || signal.aborted) return;

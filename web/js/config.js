@@ -4,10 +4,10 @@ export const DATATABLE_PAGE_LENGTH = 10;
 export const DATATABLE_LENGTH_MENU = [10, 25, 50, 100];
 
 export const APP_CONFIG = {
-  name: 'KasIn',
+  name: 'ArusLog',
   repo: 'https://github.com/kha-dr/Uangku',
   repoSlug: 'kha-dr/Uangku',
-  appUrl: 'https://kasin.khadr.dev',
+  appUrl: 'https://aruslog.khadr.dev',
   datatable: {
     pageLength: DATATABLE_PAGE_LENGTH,
     lengthMenu: DATATABLE_LENGTH_MENU
@@ -15,7 +15,7 @@ export const APP_CONFIG = {
 };
 
 if (typeof window !== 'undefined') {
-  window.KASIN_CONFIG = APP_CONFIG;
+  window.ARUSLOG_CONFIG = APP_CONFIG;
 }
 
 export const JENIS_TRANSAKSI = ['Pengeluaran', 'Pemasukan', 'Pindah Buku'];
@@ -27,8 +27,8 @@ export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata
 export const DEFAULT_GOOGLE_CLIENT_ID = '';
 export const DEFAULT_AUTH_RELAY_URL = '';
 
-const GOOGLE_CLIENT_ID_STORAGE_KEY = 'kasin_google_client_id';
-const AUTH_RELAY_URL_STORAGE_KEY = 'kasin_auth_relay_url';
+const GOOGLE_CLIENT_ID_STORAGE_KEY = 'aruslog_google_client_id';
+const AUTH_RELAY_URL_STORAGE_KEY = 'aruslog_auth_relay_url';
 
 /**
  * Retrieve the configured Google OAuth Client ID from localStorage,

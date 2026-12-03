@@ -5,10 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#04a5e5">
-  <title>Kebijakan Privasi — KasIn</title>
+  <title>Kebijakan Privasi — ArusLog</title>
   <script>
     (function () {
-      var saved = localStorage.getItem('kasin_theme');
+      var saved = localStorage.getItem('aruslog_theme');
       var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
     })();
@@ -37,7 +37,7 @@
 <body>
   <header class="container pt-4 pb-2 text-center">
     <a href="./" class="d-inline-block">
-      <img src="./assets/img/logo.png" alt="KasIn Logo" style="width: min(160px, 42vw);">
+      <img src="./assets/img/logo.png" alt="ArusLog Logo" style="width: min(160px, 42vw);">
     </a>
   </header>
 
@@ -46,25 +46,25 @@
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h3 class="fw-bold mb-0 privacy-heading">Kebijakan Privasi (Privacy Policy)</h3>
         <a href="./" class="btn btn-sm rounded-pill px-3" style="background-color: var(--primary-color); color: var(--white-color); border: none;">
-          <i class="fas fa-arrow-left me-1"></i>Kembali ke KasIn
+          <i class="fas fa-arrow-left me-1"></i>Kembali ke ArusLog
         </a>
       </div>
-      <p class="small text-muted mb-4">Terakhir diperbarui: November 2026 &middot; Berlaku untuk aplikasi web <strong>KasIn</strong> dan <strong>KasIn Remote MCP Server</strong>.</p>
+      <p class="small text-muted mb-4">Terakhir diperbarui: November 2026 &middot; Berlaku untuk aplikasi web <strong>ArusLog</strong> dan <strong>ArusLog Remote MCP Server</strong>.</p>
 
       <section class="mb-4">
         <h6 class="fw-bold privacy-heading"><i class="fas fa-database me-2"></i>1. Penyimpanan Lokal (Local-First)</h6>
         <p class="small mb-0">
-          KasIn menyimpan seluruh data keuangan Anda (rekening, transaksi, aset, dan wishlist) secara langsung di perangkat Anda menggunakan SQLite WASM (<code>IndexedDB</code> / <code>OPFS</code>) atau file <code>.sqlite</code> lokal yang Anda pilih melalui File System Access API. Kami tidak mengoperasikan server database terpusat dan tidak pernah mengumpulkan atau membaca catatan keuangan Anda.
+          ArusLog menyimpan seluruh data keuangan Anda (rekening, transaksi, aset, dan wishlist) secara langsung di perangkat Anda menggunakan SQLite WASM (<code>IndexedDB</code> / <code>OPFS</code>) atau file <code>.sqlite</code> lokal yang Anda pilih melalui File System Access API. Kami tidak mengoperasikan server database terpusat dan tidak pernah mengumpulkan atau membaca catatan keuangan Anda.
         </p>
       </section>
 
       <section class="mb-4">
         <h6 class="fw-bold privacy-heading"><i class="fab fa-google-drive me-2"></i>2. Sinkronisasi Google Drive (Opsional)</h6>
         <p class="small mb-2">
-          Jika Anda memilih masuk dengan Google, KasIn menggunakan izin <code>https://www.googleapis.com/auth/drive.appdata</code> untuk menyimpan dan menyinkronkan basis data (<code>kasin.sqlite</code> dan delta JSON) di folder tersembunyi khusus aplikasi (<code>appDataFolder</code>) pada Google Drive Anda sendiri.
+          Jika Anda memilih masuk dengan Google, ArusLog menggunakan izin <code>https://www.googleapis.com/auth/drive.appdata</code> untuk menyimpan dan menyinkronkan basis data (<code>aruslog.sqlite</code> dan delta JSON) di folder tersembunyi khusus aplikasi (<code>appDataFolder</code>) pada Google Drive Anda sendiri.
         </p>
         <ul class="small mb-0 ps-3">
-          <li>KasIn <strong>tidak</strong> meminta akses ke file, foto, atau dokumen Google Drive Anda lainnya.</li>
+          <li>ArusLog <strong>tidak</strong> meminta akses ke file, foto, atau dokumen Google Drive Anda lainnya.</li>
           <li>Izin <code>userinfo.profile</code> dan <code>userinfo.email</code> hanya digunakan untuk menampilkan nama dan foto profil Anda di menu aplikasi, disimpan lokal di <code>localStorage</code>, dan dihapus saat Anda keluar.</li>
         </ul>
       </section>
@@ -84,7 +84,7 @@
       </section>
 
       <section class="mb-0 pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
-        <span>KasIn bersifat sumber terbuka (GNU AGPL-3.0).</span>
+        <span>ArusLog bersifat sumber terbuka (GNU AGPL-3.0).</span>
         <a href="https://github.com/kha-dr/Uangku" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-semibold" style="color: var(--primary-color);">
           <i class="fab fa-github me-1"></i>github.com/kha-dr/Uangku
         </a>
