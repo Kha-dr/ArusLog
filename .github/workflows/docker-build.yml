@@ -5,12 +5,12 @@ on:
     tags: ["v*"]
     branches: ["main"]
     paths:
-      - 'mcp-server/**'
-      - '.github/workflows/docker-build.yml'
+      - "mcp-server/**"
+      - ".github/workflows/docker-build.yml"
   pull_request:
     branches: ["main"]
     paths:
-      - 'mcp-server/**'
+      - "mcp-server/**"
   workflow_dispatch:
 
 env:

@@ -6,16 +6,15 @@
       "type": "chrome",
       "request": "launch",
       "url": "http://localhost:3000",
-      "webRoot": "${workspaceFolder}/web"
+      "webRoot": "${workspaceFolder}/web",
+      "preLaunchTask": "Serve ArusLog Web"
     },
     {
       "name": "Debug MCP Server (Wrangler)",
       "type": "node",
-      "request": "launch",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
-      "cwd": "${workspaceFolder}/mcp-server",
-      "console": "integratedTerminal"
+      "request": "attach",
+      "port": 9229,
+      "preLaunchTask": "Start MCP Server (Wrangler)"
     }
   ],
   "compounds": [

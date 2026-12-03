@@ -7,3 +7,6 @@ node_modules/
 log/*
 .databases/*
 package-lock.json
+.test-dist/
+playwright-report/
+test-results/
