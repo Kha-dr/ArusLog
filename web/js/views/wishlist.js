@@ -65,6 +65,60 @@ function openWishlistModal(item = null, prefill = null) {
   }
 }
 
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function parseSharedWishlistPayload(data) {
+  const rawTitle = decodeHtmlEntities(data.title || '').trim();
+  let rawText = decodeHtmlEntities(data.text || '').trim();
+  let link = String(data.url || '').trim();
+
+  if (!link && rawText) {
+    const urlMatch = rawText.match(/https?:\/\/\S+/i);
+    if (urlMatch) {
+      link = urlMatch[0].replace(/[),.;]+$/, '');
+      rawText = rawText.replace(urlMatch[0], '').trim();
+    }
+  }
+
+  let harga_estimasi = null;
+  const combined = `${rawTitle} ${rawText}`;
+  const priceMatch = combined.match(/seharga\s+Rp\.?\s*([\d.,]+)/i) || combined.match(/Rp\.?\s*([\d.]{4,})/i);
+  if (priceMatch) {
+    const digits = priceMatch[1].replace(/[^\d]/g, '');
+    const parsed = Number.parseInt(digits, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      harga_estimasi = parsed;
+    }
+  }
+
+  const cleanMarketplaceText = (s) =>
+    s
+      .replace(/^Temukan\s+/i, '')
+      .replace(/\s+seharga\s+Rp\.?\s*[\d.,]+.*$/i, '')
+      .replace(/\s*Dapatkan sekarang juga di Shopee!?.*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  let nama = cleanMarketplaceText(rawTitle);
+  const cleanedText = cleanMarketplaceText(rawText);
+  let catatan = '';
+
+  if (!nama && cleanedText) {
+    nama = cleanedText;
+  } else if (cleanedText && cleanedText.toLowerCase() !== nama.toLowerCase()) {
+    catatan = cleanedText;
+  }
+
+  return { nama: nama.slice(0, 150), harga_estimasi, link, catatan };
+}
+
 function renderItems(items) {
   const listEl = rootContainer?.querySelector('#wishlist-list');
   const countEl = rootContainer?.querySelector('#wishlist-count');
@@ -107,8 +161,9 @@ function renderItems(items) {
           : `<div class="small text-muted text-truncate"><i class="fas fa-link me-1"></i>${escapeHtml(item.link.trim())}</div>`)
       : '';
 
-    const catatanHtml = item.catatan
-      ? `<p class="card-text small text-secondary mb-2 text-break">${escapeHtml(item.catatan)}</p>`
+    const catatanText = item.catatan ? decodeHtmlEntities(item.catatan) : '';
+    const catatanHtml = catatanText
+      ? `<p class="card-text small text-secondary mb-2 text-break">${escapeHtml(catatanText)}</p>`
       : '';
 
     const dateLabel = item.updated_at || item.created_at || '';
@@ -118,7 +173,7 @@ function renderItems(items) {
         <div class="card border-0 shadow-sm rounded-4 h-100 wishlist-card" data-id="${escapeHtml(item.id)}" style="border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent) !important;">
           <div class="card-body d-flex flex-column">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <h6 class="fw-bold mb-0 text-break" style="color: var(--black-color);">${escapeHtml(item.nama)}</h6>
+              <h6 class="fw-bold mb-0 text-break" style="color: var(--black-color); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(decodeHtmlEntities(item.nama))}</h6>
               <span class="badge text-nowrap" style="background-color: color-mix(in srgb, var(--primary-color) 14%, transparent); color: var(--primary-color);">${escapeHtml(formatIDR(harga))}</span>
             </div>
             ${catatanHtml}
@@ -126,6 +181,9 @@ function renderItems(items) {
             <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
               <span class="small text-muted">${escapeHtml(dateLabel)}</span>
               <div class="btn-group btn-group-sm" role="group" aria-label="Aksi Wishlist">
+                <button type="button" class="btn btn-outline-success btn-buy-wish" data-id="${escapeHtml(item.id)}" title="Catat Pembelian">
+                  <i class="fas fa-cart-shopping"></i>
+                </button>
                 <button type="button" class="btn btn-outline-primary btn-share-wish" data-id="${escapeHtml(item.id)}" title="Bagikan" style="color: var(--primary-color); border-color: var(--primary-color);">
                   <i class="fas fa-share-alt"></i>
                 </button>
@@ -282,11 +340,7 @@ async function consumeSharedWishlistTarget() {
     await cache.delete('./pwa-share-wishlist');
 
     if (!data || typeof data !== 'object') return null;
-    return {
-      nama: data.title ? String(data.title) : '',
-      catatan: data.text ? String(data.text) : '',
-      link: data.url ? String(data.url) : ''
-    };
+    return parseSharedWishlistPayload(data);
   } catch (err) {
     console.warn('Unable to read shared-files cache:', err);
     return null;
@@ -364,6 +418,22 @@ export async function mount(container, params) {
   const listEl = container.querySelector('#wishlist-list');
   if (listEl) {
     listEl.addEventListener('click', (event) => {
+      const buyBtn = event.target.closest('.btn-buy-wish');
+      if (buyBtn) {
+        const item = itemsCache.find((i) => String(i.id) === String(buyBtn.getAttribute('data-id')));
+        if (item) {
+          const q = new URLSearchParams({
+            jenis_transaksi: 'Pengeluaran',
+            barang: decodeHtmlEntities(item.nama || '')
+          });
+          if (Number(item.harga_estimasi) > 0) {
+            q.set('nominal', String(item.harga_estimasi));
+          }
+          window.location.hash = `#/record?${q.toString()}`;
+        }
+        return;
+      }
+
       const shareBtn = event.target.closest('.btn-share-wish');
       if (shareBtn) {
         const item = itemsCache.find((i) => String(i.id) === String(shareBtn.getAttribute('data-id')));

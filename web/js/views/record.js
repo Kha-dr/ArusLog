@@ -180,8 +180,9 @@ export async function mount(container, params = new URLSearchParams()) {
       : JENIS_TRANSAKSI[0]);
 
   const defaultTanggal = existingTx?.tanggal || formatDBDate(new Date());
-  const defaultNominal = existingTx?.nominal !== undefined && existingTx?.nominal !== null
-    ? formatID(String(existingTx.nominal).replace('.', ','))
+  const rawNominalPrefill = existingTx?.nominal ?? params?.get('nominal');
+  const defaultNominal = rawNominalPrefill !== undefined && rawNominalPrefill !== null && rawNominalPrefill !== ''
+    ? formatID(String(rawNominalPrefill).replace('.', ','))
     : '';
   const defaultNominalAsing = existingTx?.nominal_asing !== undefined && existingTx?.nominal_asing !== null && Number(existingTx.nominal_asing) !== 0
     ? formatID(String(existingTx.nominal_asing).replace('.', ','))
