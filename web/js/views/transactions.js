@@ -1,5 +1,5 @@
 import { JENIS_TRANSAKSI, DATATABLE_PAGE_LENGTH, DATATABLE_LENGTH_MENU } from '../config.js';
-import { escapeHtml, formatIDR, formatDBDate, toDateShortMonth, showAlert, ensurePdfJs } from '../utils.js';
+import { escapeHtml, formatIDR, formatDBDate, toDateShortMonth, showAlert, ensurePdfJs, attachDateRangePresets, getSessionDateRange, setSessionDateRange } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
 import { downloadAttachment, uploadAttachment } from '../sync/gdrive.js';
@@ -184,8 +184,36 @@ function renderCashFlowChart(chartContainer, cashFlowRows, startDate, endDate, o
 
   cashFlowChart = window.Highcharts.chart(chartContainer, {
     title: false,
-    chart: { backgroundColor: 'transparent', plotBackgroundColor: 'transparent' },
+    chart: {
+      backgroundColor: 'transparent',
+      plotBackgroundColor: 'transparent',
+      height: 425,
+      events: {
+        click(event) {
+          const xVal = event?.xAxis?.[0]?.value;
+          if (!Number.isFinite(xVal) || dateKeys.length === 0) return;
+          let closestDay = dateKeys[0];
+          let minDiff = Math.abs(xVal - Date.parse(`${closestDay}T00:00:00Z`));
+          for (const d of dateKeys) {
+            const diff = Math.abs(xVal - Date.parse(`${d}T00:00:00Z`));
+            if (diff < minDiff) {
+              minDiff = diff;
+              closestDay = d;
+            }
+          }
+          onDateClick?.(closestDay);
+        }
+      }
+    },
     credits: { enabled: false },
+    legend: {
+      itemStyle: { fontSize: '11px', fontWeight: '500' },
+      itemMarginTop: 2,
+      itemMarginBottom: 2,
+      symbolRadius: 4,
+      padding: 4,
+      margin: 6
+    },
     xAxis: {
       type: 'datetime',
       title: { text: 'Tanggal' }
@@ -199,6 +227,8 @@ function renderCashFlowChart(chartContainer, cashFlowRows, startDate, endDate, o
       column: {
         stacking: 'normal',
         borderWidth: 0,
+        stickyTracking: true,
+        cursor: 'pointer',
         point: {
           events: {
             click() {
@@ -225,7 +255,7 @@ function renderCashFlowChart(chartContainer, cashFlowRows, startDate, endDate, o
   });
 }
 
-function renderCompsTreemap(chartContainer, compsRows, onPointClick) {
+function renderCashflowSankey(chartContainer, rows, onNodeClick) {
   if (!chartContainer) return;
   if (compsChart) {
     try {
@@ -241,36 +271,113 @@ function renderCompsTreemap(chartContainer, compsRows, onPointClick) {
     return;
   }
 
-  const data = (compsRows || [])
-    .map((r) => ({
-      name: String(r.name || 'Lainnya'),
-      value: Number(r.value) || 0,
-      color: r.color || '#f44336aa'
-    }))
-    .filter((p) => p.value > 0);
+  const linkMap = new Map();
+  const transferPairs = new Map();
+  const nodeMeta = new Map();
+  const addLink = (fromId, fromName, fromColor, toId, toName, toColor, weight) => {
+    if (!weight || weight <= 0) return;
+    if (!nodeMeta.has(fromId)) nodeMeta.set(fromId, { id: fromId, name: fromName, color: fromColor });
+    if (!nodeMeta.has(toId)) nodeMeta.set(toId, { id: toId, name: toName, color: toColor });
+    const key = `${fromId}__${toId}`;
+    linkMap.set(key, (linkMap.get(key) || 0) + weight);
+  };
+
+  for (const r of rows || []) {
+    if (r.harta) continue;
+    const amt = (Number(r.nominal) || 0) * (Number(r.kuantitas) || 1);
+    if (amt <= 0) continue;
+    if (r.jenis_transaksi === 'Pemasukan') {
+      const srcLabel = r.kelompok || 'Pemasukan';
+      const accLabel = r.nama_rekening_masuk || 'Rekening';
+      addLink(`in:${srcLabel}`, srcLabel, '#10b981', `acc:${accLabel}`, accLabel, '#04a5e5', amt);
+    } else if (r.jenis_transaksi === 'Pengeluaran') {
+      const accLabel = r.nama_rekening_sumber || 'Rekening';
+      const outLabel = r.kelompok || 'Pengeluaran';
+      addLink(`acc:${accLabel}`, accLabel, '#04a5e5', `out:${outLabel}`, outLabel, '#ef4444', amt);
+    } else if (r.jenis_transaksi === 'Pindah Buku') {
+      const fromAcc = r.nama_rekening_sumber || 'Sumber';
+      const toAcc = r.nama_rekening_masuk || 'Tujuan';
+      if (fromAcc !== toAcc) {
+        const [a, b] = fromAcc < toAcc ? [fromAcc, toAcc] : [toAcc, fromAcc];
+        const pairKey = `${a}__${b}`;
+        const signed = fromAcc === a ? amt : -amt;
+        transferPairs.set(pairKey, (transferPairs.get(pairKey) || 0) + signed);
+      }
+    }
+  }
+
+  const transferTargets = new Set();
+  for (const [pairKey, netAmt] of transferPairs.entries()) {
+    if (netAmt === 0) continue;
+    const [a, b] = pairKey.split('__');
+    const [fromAcc, toAcc] = netAmt > 0 ? [a, b] : [b, a];
+    transferTargets.add(toAcc);
+    addLink(`acc:${fromAcc}`, fromAcc, '#04a5e5', `acc:${toAcc}`, toAcc, '#04a5e5', Math.abs(netAmt));
+  }
+
+  const hasTransferStage = transferTargets.size > 0;
+  for (const [id, meta] of nodeMeta.entries()) {
+    if (id.startsWith('in:')) {
+      meta.column = 0;
+    } else if (id.startsWith('acc:')) {
+      const accName = id.slice(4);
+      meta.column = hasTransferStage && transferTargets.has(accName) ? 2 : 1;
+    } else if (id.startsWith('out:')) {
+      meta.column = hasTransferStage ? 3 : 2;
+    }
+  }
+
+  const data = Array.from(linkMap.entries()).map(([key, weight]) => {
+    const [from, to] = key.split('__');
+    return { from, to, weight };
+  });
+
+  if (data.length === 0) {
+    chartContainer.innerHTML = '<div class="text-muted text-center py-5 small">Belum ada aliran cashflow pada rentang ini.</div>';
+    return;
+  }
 
   compsChart = window.Highcharts.chart(chartContainer, {
-    chart: { type: 'treemap', backgroundColor: 'transparent', plotBackgroundColor: 'transparent' },
-    credits: { enabled: false },
-    tooltip: { pointFormat: '<b>{point.name}</b>: {point.value:,.0f}' },
-    series: [{
-      type: 'treemap',
-      layoutAlgorithm: 'squarified',
-      data
-    }],
+    chart: { type: 'sankey', backgroundColor: 'transparent', plotBackgroundColor: 'transparent', height: 425 },
     title: false,
-    plotOptions: {
-      treemap: {
-        point: {
-          events: {
-            click() {
-              onPointClick?.(this.name, this.color === '#03a9f4aa');
+    credits: { enabled: false },
+    tooltip: {
+      headerFormat: '',
+      pointFormat: '<b>{point.fromNode.name}</b> → <b>{point.toNode.name}</b>: Rp {point.weight:,.0f}',
+      nodeFormat: '<b>{point.name}</b>: Rp {point.sum:,.0f}'
+    },
+    series: [{
+      type: 'sankey',
+      name: 'Aliran Cashflow',
+      keys: ['from', 'to', 'weight'],
+      nodes: Array.from(nodeMeta.values()),
+      data,
+      dataLabels: {
+        style: { textOutline: 'none', fontWeight: '600', fontSize: '11px' }
+      },
+      nodeWidth: 16,
+      nodePadding: 12,
+      point: {
+        cursor: 'pointer',
+        events: {
+          click() {
+            if (this.isNode) {
+              onNodeClick?.({ isNode: true, id: this.id, name: this.name });
+            } else {
+              onNodeClick?.({
+                isNode: false,
+                fromId: this.fromNode?.id,
+                fromName: this.fromNode?.name,
+                toId: this.toNode?.id,
+                toName: this.toNode?.name
+              });
             }
           }
         }
       }
-    }
+    }]
   });
+  requestAnimationFrame(() => compsChart?.reflow?.());
 }
 
 export async function mount(container, params = new URLSearchParams()) {
@@ -279,62 +386,96 @@ export async function mount(container, params = new URLSearchParams()) {
   const { signal } = abortController;
 
   const now = new Date();
-  const dateRange = [
-    new Date(now.getFullYear(), now.getMonth(), 1),
-    now
-  ];
-  let startDate = formatDBDate(dateRange[0]);
-  let endDate = formatDBDate(dateRange[1]);
+  const defaultStart = formatDBDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  const defaultEnd = formatDBDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  const savedRange = getSessionDateRange(defaultStart, defaultEnd);
+  let startDate = savedRange.start;
+  let endDate = savedRange.end;
+  const parseYmd = (ymd) => {
+    const [y, m, d] = ymd.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const dateRange = [parseYmd(startDate), parseYmd(endDate)];
 
   const filterRekeningId = params?.get('rekening') ? String(params.get('rekening')).trim() : '';
 
   container.innerHTML = `
     <div class="container-fluid px-md-5">
       <div class="card card-saldo">
-        <div>Saldo Efektif</div>
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <span>Saldo Efektif <i class="fas fa-circle-info ms-1 opacity-75" style="font-size: 0.8em; cursor: help;" title="Total saldo rekening aktif non-aset"></i></span>
+          <button type="button" id="btn-toggle-amounts" class="btn btn-link p-0 opacity-75 text-decoration-none" style="color: inherit; font-size: 0.95em; line-height: 1;" title="Sembunyikan / Tampilkan angka" aria-label="Sembunyikan atau tampilkan angka">
+            <i class="fas fa-eye"></i>
+          </button>
+        </div>
         <h3 class="saldo" id="text-saldo">Rp 0</h3>
         <hr>
-        <a href="#/rekening">
-          <span>Semua Rekening</span>
+        <a href="#/rekening" id="saldo-rekening-link">
+          <span id="saldo-rekening-label">Semua Rekening</span>
           &#10097;
         </a>
       </div>
 
       <div class="container mb-3">
         <hr>
-        <div class="row">
-          <div class="col-md-12 mb-2">
+        <div class="row g-3">
+          <div class="col-12" id="date-range-col">
             <div class="date-range input-group">
               <input class="form-control" id="startDate" type="text" placeholder="Mulai" readonly>
               <span class="input-group-text">s/d</span>
               <input class="form-control" id="endDate" type="text" placeholder="Akhir" readonly>
             </div>
           </div>
-          <div class="col-md-12 card p-3 text-center">
-            <div style="font-size:1.2em;">
-              <span class="text-success"><b id="text-pemasukan">Rp 0</b>&nbsp;<small>(Pemasukan&nbsp;&#9989;)</small></span>
-              |
-              <span class="text-danger"><b id="text-pengeluaran">Rp 0</b>&nbsp;<small>(Pengeluaran&nbsp;&#10060;)</small></span>
-              |
-              <span class="text-warning"><b id="text-net">Rp 0</b>&nbsp;<small>(Net&nbsp;Cashflow&nbsp;&#128176;)</small></span>
+          <div class="col-12">
+            <div class="card rounded-4 p-3">
+              <div class="row g-2">
+                <div class="col-6 col-sm-4">
+                  <div class="p-2 p-sm-3 rounded-3 h-100 text-center" style="background: color-mix(in srgb, var(--bs-success) 10%, transparent); border: 1px solid color-mix(in srgb, var(--bs-success) 24%, transparent);">
+                    <div id="label-pemasukan" class="small text-muted fw-semibold mb-1"><i class="fas fa-arrow-down text-success me-1"></i>Pemasukan</div>
+                    <div id="text-pemasukan" class="fw-bold text-success" style="font-variant-numeric: tabular-nums; font-size: clamp(0.9rem, 2.2vw, 1.15rem);">Rp 0</div>
+                  </div>
+                </div>
+                <div class="col-6 col-sm-4">
+                  <div class="p-2 p-sm-3 rounded-3 h-100 text-center" style="background: color-mix(in srgb, var(--bs-danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--bs-danger) 24%, transparent);">
+                    <div id="label-pengeluaran" class="small text-muted fw-semibold mb-1"><i class="fas fa-arrow-up text-danger me-1"></i>Pengeluaran</div>
+                    <div id="text-pengeluaran" class="fw-bold text-danger" style="font-variant-numeric: tabular-nums; font-size: clamp(0.9rem, 2.2vw, 1.15rem);">Rp 0</div>
+                  </div>
+                </div>
+                <div class="col-12 col-sm-4">
+                  <div class="p-2 p-sm-3 rounded-3 h-100 text-center" style="background: color-mix(in srgb, var(--primary-color) 10%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 26%, transparent);">
+                    <div id="label-net" class="small text-muted fw-semibold mb-1"><i class="fas fa-scale-balanced text-primary me-1"></i>Net Cashflow</div>
+                    <div id="text-net" class="fw-bold text-primary" style="font-variant-numeric: tabular-nums; font-size: clamp(0.9rem, 2.2vw, 1.15rem);">Rp 0</div>
+                  </div>
+                </div>
+              </div>
+              <div class="d-flex justify-content-center align-items-center gap-3 mt-2 pt-2 border-top" style="font-size: 0.8rem; border-color: color-mix(in srgb, var(--primary-color) 15%, transparent) !important;">
+                <a href="#/wishlist" class="text-decoration-none fw-semibold" style="color: var(--primary-color);"><i class="fas fa-star me-1"></i>Wishlist</a>
+                <span class="text-muted opacity-50">|</span>
+                <a href="#/analisis" class="text-decoration-none fw-semibold" style="color: var(--primary-color);"><i class="fas fa-chart-line me-1"></i>Analisis</a>
+              </div>
             </div>
           </div>
-          <div class="col-md-6 card">
-            <div class="card-body">
-              <h6 class="text-center card-title">Tren Cashflow</h6>
-              <div id="arusKasChart"></div>
+          <div class="col-12 col-md-6" id="chart-cashflow-col">
+            <div class="card rounded-4 h-100 overflow-hidden">
+              <div class="card-body">
+                <h6 class="text-center card-title">Tren Cashflow</h6>
+                <div id="arusKasChart" style="min-height: 425px;"></div>
+              </div>
             </div>
           </div>
-          <div class="col-md-6 card">
-            <div class="card-body">
-              <h6 class="text-center card-title">Komposisi Pengeluaran Berdasarkan Kelompok</h6>
-              <div id="treemapChart"></div>
+          <div class="col-12 col-md-6" id="chart-treemap-col">
+            <div class="card rounded-4 h-100 overflow-hidden">
+              <div class="card-body">
+                <h6 class="text-center card-title">Alur Cashflow</h6>
+                <div id="treemapChart" style="min-height: 425px;"></div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="table-wrapper">
+      <div id="tx-table-container" class="container">
+        <div class="table-wrapper">
         <table data-label="List Transaksi" class="table table-responsive myTable border-bottom display" id="FormatTable">
           <thead class="sticky-top">
             <tr>
@@ -352,6 +493,7 @@ export async function mount(container, params = new URLSearchParams()) {
           </thead>
           <tbody></tbody>
         </table>
+        </div>
       </div>
     </div>
 
@@ -368,21 +510,24 @@ export async function mount(container, params = new URLSearchParams()) {
           <form id="form" style="--primary-color:var(--secondary-color)">
             <input type="hidden" name="id">
             <div class="form-group">
-              <label class="fw-bold small text-secondary">Review / Catatan</label>
-              <textarea name="review" class="form-control mt-1 border-bottom border-primary mb-2" autocomplete="off" placeholder="Tulis review atau catatan transaksi..." rows="3"></textarea>
+              <label class="fw-bold small text-secondary text-start w-100">Review / Catatan</label>
+              <textarea name="review" class="form-control mt-1 border-bottom border-primary mb-3 text-start" autocomplete="off" placeholder="Tulis review atau catatan transaksi..." rows="3"></textarea>
 
               <label class="fw-bold small text-secondary mt-1 d-flex justify-content-between align-items-center">
                 <span><i class="fas fa-camera me-1"></i> Tambah Lampiran / Foto</span>
                 <small id="modal-attachment-info" class="text-primary fw-normal" style="display:none;"></small>
               </label>
-              <input type="file" name="attachment[]" id="modal-attachment" multiple accept="image/*, application/pdf" class="form-control form-control-sm mb-2" />
+              <input type="file" name="attachment[]" id="modal-attachment" multiple accept="image/*, application/pdf" class="form-control form-control-sm mb-3" />
 
-              <input type="submit" class="btn w-100 btn-secondary mt-1" value="Simpan Review & Lampiran" name="record">
-              <a href="#/record" class="btn btn-outline-primary w-100 mt-2" id="dialog-edit-link">
+              <input type="submit" class="btn w-100 fw-semibold mt-1" style="background-color: var(--primary-color); color: #fbfbfb; border: none;" value="Simpan Review & Lampiran" name="record">
+              <a href="#/record" class="btn btn-outline-primary w-100 mt-2 fw-semibold" style="color: var(--primary-color); border-color: var(--primary-color); background: transparent;" id="dialog-edit-link">
                 <i class="fas fa-pen me-1"></i>Edit Transaksi
               </a>
+              <button type="button" class="btn btn-outline-warning w-100 mt-2 fw-semibold d-none" id="btn-dispose-harta">
+                <i class="fas fa-box-open me-1"></i>Hapus / Jual Aset
+              </button>
               <hr>
-              <button type="button" class="btn w-100" style="--primary-color:var(--red-color)" id="btn-delete">Hapus <i class="fas fa-trash-alt"></i></button>
+              <button type="button" class="btn w-100 fw-semibold" style="background-color: var(--bs-danger, #dc3545); color: #fbfbfb; border: none;" id="btn-delete">Hapus <i class="fas fa-trash-alt ms-1"></i></button>
             </div>
           </form>
           <div id="attachment-gallery-container" class="mt-2 text-center" style="display:none;">
@@ -392,7 +537,7 @@ export async function mount(container, params = new URLSearchParams()) {
                 Buka File <i class="fas fa-external-link-alt"></i>
               </a>
             </div>
-            <div class="border rounded p-1 bg-light position-relative" style="min-height: 80px; overflow: hidden;">
+            <div class="border rounded p-1 bg-body-tertiary position-relative" style="min-height: 80px; overflow: hidden;">
               <a id="attachment" href="#" target="_blank">
                 <canvas id="preview-canvas" class="img-fluid" style="display:none; max-height: 380px; margin: 0 auto;"></canvas>
               </a>
@@ -408,7 +553,7 @@ export async function mount(container, params = new URLSearchParams()) {
           </div>
           <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle text-center mb-0" id="dialog-related-table" style="font-size: 0.85em;">
-              <thead class="table-secondary">
+              <thead style="background: color-mix(in srgb, var(--primary-color) 18%, var(--bs-card-bg));">
                 <tr>
                   <th>ID</th>
                   <th>Tipe</th>
@@ -432,6 +577,21 @@ export async function mount(container, params = new URLSearchParams()) {
   const startInput = container.querySelector('#startDate');
   const endInput = container.querySelector('#endDate');
   const textSaldoEl = container.querySelector('#text-saldo');
+  const saldoLabelEl = container.querySelector('#saldo-rekening-label');
+  const toggleAmountsBtn = container.querySelector('#btn-toggle-amounts');
+  const syncAmountsHidden = (hidden) => {
+    document.body.classList.toggle('hide-amounts', hidden);
+    const icon = toggleAmountsBtn?.querySelector('i');
+    if (icon) {
+      icon.className = hidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+  };
+  syncAmountsHidden(localStorage.getItem('aruslog_hide_amounts') === '1');
+  toggleAmountsBtn?.addEventListener('click', () => {
+    const nextHidden = !document.body.classList.contains('hide-amounts');
+    localStorage.setItem('aruslog_hide_amounts', nextHidden ? '1' : '0');
+    syncAmountsHidden(nextHidden);
+  }, { signal });
   const textPemasukanEl = container.querySelector('#text-pemasukan');
   const textPengeluaranEl = container.querySelector('#text-pengeluaran');
   const textNetEl = container.querySelector('#text-net');
@@ -450,6 +610,7 @@ export async function mount(container, params = new URLSearchParams()) {
   const modalAttachmentInput = MODAL.querySelector('#modal-attachment');
   const modalAttachmentInfo = MODAL.querySelector('#modal-attachment-info');
   const editLinkEl = MODAL.querySelector('#dialog-edit-link');
+  const disposeHartaBtn = MODAL.querySelector('#btn-dispose-harta');
   const deleteBtnEl = MODAL.querySelector('#btn-delete');
 
   const canvas = MODAL.querySelector('#preview-canvas');
@@ -567,14 +728,23 @@ export async function mount(container, params = new URLSearchParams()) {
       const sumberNama = tx.rekening_sumber ? (accMap.get(String(tx.rekening_sumber))?.nama || `#${tx.rekening_sumber}`) : '';
       const masukNama = tx.rekening_masuk ? (accMap.get(String(tx.rekening_masuk))?.nama || `#${tx.rekening_masuk}`) : '';
       const rekText = [sumberNama, masukNama].filter(Boolean).join(' → ') || '-';
-      const totalIdr = (Number(tx.nominal) || 0) * (Number(tx.kuantitas) || 1);
+      let currentDialogSisaQty = Number(tx.kuantitas) || 1;
+    const isActiveHartaIn = Boolean(tx.harta && tx.jenis_transaksi === 'Pemasukan');
+    if (disposeHartaBtn) {
+      disposeHartaBtn.classList.add('d-none');
+      disposeHartaBtn.dataset.sisaQty = String(currentDialogSisaQty);
+    }
+
+    const dep = computeRowDepreciation(tx);
+      const effNom = dep ? dep.unitNow : (Number(tx.nominal) || 0);
+      const totalIdr = effNom * (Number(tx.kuantitas) || 1);
 
       const pairs = [
         ['ID', String(tx.id).padStart(4, '0')],
         ['Jenis Transaksi', tx.jenis_transaksi],
         ['Barang / Judul', tx.barang || '-'],
         ['Rekening', rekText],
-        ['Nominal', formatIDR(tx.nominal || 0)],
+        ['Nominal', formatIDR(effNom)],
         ['Total', formatIDR(totalIdr)],
         ['Rutin', tx.rutin ? 'Rutin' : 'Non Rutin'],
         ['Kelompok', tx.kelompok || '-'],
@@ -588,10 +758,44 @@ export async function mount(container, params = new URLSearchParams()) {
       }
     }
 
+    let currentDialogSisaQty = Number(tx.kuantitas) || 1;
+    const isActiveHartaIn = Boolean(tx.harta && tx.jenis_transaksi === 'Pemasukan');
+    if (disposeHartaBtn) {
+      disposeHartaBtn.classList.add('d-none');
+      disposeHartaBtn.dataset.sisaQty = String(currentDialogSisaQty);
+    }
+
+    const dep = computeRowDepreciation(tx);
+    const depSuffix = dep
+      ? `\n\n[\n\tBulan: ${dep.months},\n\tTotal Susut/Unit: ${dep.totalSusutUnit.toLocaleString('en-US')},\n\tNilai Awal Buku: ${dep.unitInit.toLocaleString('en-US')}\n]`
+      : '';
     const ketEl = document.createElement('div');
     ketEl.className = 'd-flex flex-row justify-content-between w-100 pt-3 px-5';
-    ketEl.innerHTML = `<pre class="no-decoration" style="white-space: pre-wrap;">${escapeHtml(tx.keterangan || '')}</pre>`;
+    ketEl.innerHTML = `<pre class="no-decoration" style="white-space: pre-wrap;">${escapeHtml((tx.keterangan || '') + depSuffix)}</pre>`;
     detailCol.appendChild(ketEl);
+
+    if (isActiveHartaIn) {
+      const soldQty = await transaksiModel.getHartaSoldQty(tx.id);
+      if (signal.aborted) return;
+      const totalQty = Number(tx.kuantitas) || 1;
+      currentDialogSisaQty = Math.max(0, totalQty - soldQty);
+      if (disposeHartaBtn) {
+        disposeHartaBtn.dataset.sisaQty = String(currentDialogSisaQty);
+        disposeHartaBtn.classList.toggle('d-none', currentDialogSisaQty <= 0);
+      }
+      if (soldQty > 0) {
+        const effNom = dep ? dep.unitNow : (Number(tx.nominal) || 0);
+        const totalRow = Array.from(detailCol.children).find(
+          (el) => el.firstElementChild?.textContent?.trim() === 'Total'
+        );
+        if (totalRow?.lastElementChild) {
+          const sisaText = currentDialogSisaQty > 0
+            ? `Sisa ${currentDialogSisaQty} dari ${totalQty} Qty`
+            : `Habis / 0 dari ${totalQty} Qty`;
+          totalRow.lastElementChild.innerHTML = `<div class="nominal fw-bold text-success">${escapeHtml(formatIDR(effNom * currentDialogSisaQty))} <span class="small">(${escapeHtml(sisaText)})</span></div>`;
+        }
+      }
+    }
 
     FORM.review.value = tx.review || '';
     FORM.id.value = tx.id;
@@ -662,7 +866,7 @@ export async function mount(container, params = new URLSearchParams()) {
         const color = typeColor[m.jenis_transaksi] || 'secondary';
         const rowTotal = (Number(m.nominal) || 0) * (Number(m.kuantitas) || 1);
         return `
-          <tr class="${isCurrent ? 'table-primary fw-semibold' : ''}" data-related-id="${escapeHtml(m.id)}" style="cursor: pointer;">
+          <tr class="${isCurrent ? 'fw-semibold' : ''}" data-related-id="${escapeHtml(m.id)}" style="${isCurrent ? 'background: color-mix(in srgb, var(--primary-color) 20%, transparent);' : ''} cursor: pointer;">
             <td>#${escapeHtml(String(m.id).padStart(4, '0'))}${isCurrent ? ' <span class="badge bg-primary">Saat Ini</span>' : ''}</td>
             <td><span class="badge bg-${color}">${escapeHtml(m.jenis_transaksi)}</span></td>
             <td class="text-start">${escapeHtml(m.barang || '-')}</td>
@@ -686,8 +890,8 @@ export async function mount(container, params = new URLSearchParams()) {
             <td colspan="6" class="text-end text-muted small">Total Pengeluaran:</td>
             <td colspan="2" class="text-end text-danger">-${escapeHtml(formatIDR(family.total_out))}</td>
           </tr>
-          <tr class="table-light">
-            <td colspan="6" class="text-end text-uppercase">NET TOTAL:</td>
+          <tr style="background: color-mix(in srgb, var(--primary-color) 12%, transparent);">
+            <td colspan="6" class="text-end text-uppercase fw-semibold">NET TOTAL:</td>
             <td colspan="2" class="text-end ${netClass} fs-6">${escapeHtml(formatIDR(family.net))}</td>
           </tr>
         `;
@@ -712,6 +916,19 @@ export async function mount(container, params = new URLSearchParams()) {
       relatedSection.style.display = 'block';
     }
   }
+
+  function computeRowDepreciation(row) {
+    if (!row?.harta || row.jenis_transaksi !== 'Pemasukan') return null;
+    const susutPerMonth = Number(row.penyusutan_bunga) || 0;
+    if (susutPerMonth <= 0) return null;
+    const unitInit = Number(row.nominal) || 0;
+    const months = Math.max(0, Math.floor((Date.now() - new Date(row.tanggal).getTime()) / (30.44 * 86400000)));
+    const unitNow = Math.max(1, unitInit - susutPerMonth * months);
+    const totalSusutUnit = Math.max(0, unitInit - unitNow);
+    return { months, unitInit, unitNow, totalSusutUnit };
+  }
+
+  let currentLoadedRows = [];
 
   // Initialize DataTables 2 + Responsive
   if (window.DataTable && tableEl) {
@@ -804,8 +1021,10 @@ export async function mount(container, params = new URLSearchParams()) {
         {
           data: 'nominal',
           render: (val, type, row) => {
-            if (type === 'sort' || type === 'type') return Number(val) || 0;
-            const nomIdr = Number(val || 0).toLocaleString('id-ID');
+            const dep = computeRowDepreciation(row);
+            const effNominal = dep ? dep.unitNow : (Number(val) || 0);
+            if (type === 'sort' || type === 'type') return effNominal;
+            const nomIdr = effNominal.toLocaleString('id-ID');
             if (row.mata_uang && row.mata_uang.length > 0) {
               const nomAsing = Number(row.nominal_asing || 0).toLocaleString('id-ID');
               return `
@@ -820,7 +1039,9 @@ export async function mount(container, params = new URLSearchParams()) {
           data: null,
           render: (_d, type, row) => {
             const qty = Number(row.kuantitas) || 1;
-            const totalIdr = (Number(row.nominal) || 0) * qty;
+            const dep = computeRowDepreciation(row);
+            const effNominal = dep ? dep.unitNow : (Number(row.nominal) || 0);
+            const totalIdr = effNominal * qty;
             if (type === 'sort' || type === 'type') return totalIdr;
             const textColor = {
               Pengeluaran: 'danger',
@@ -871,8 +1092,12 @@ export async function mount(container, params = new URLSearchParams()) {
                 : attachments.length === 1
                   ? '<span class="text-warning me-1"><i class="fas fa-paperclip"></i></span>'
                   : '';
+            const dep = computeRowDepreciation(row);
+            const depNote = dep
+              ? `<div class="small text-muted mt-1" style="white-space: pre-line;">[\n\tBulan: ${dep.months},\n\tTotal Susut/Unit: ${dep.totalSusutUnit.toLocaleString('en-US')},\n\tNilai Awal Buku: ${dep.unitInit.toLocaleString('en-US')}\n]</div>`
+              : '';
             return `
-              <div class="small w-lg-50 text-wrap line-clamp-4">${attachBadge}${escapeHtml(val || '')}</div>
+              <div class="small w-lg-50 text-wrap line-clamp-4">${attachBadge}${escapeHtml(val || '')}${depNote}</div>
               <div class="small w-lg-50 text-wrap line-clamp-4 text-secondary">${escapeHtml(row.review || '')}</div>
             `;
           }
@@ -881,29 +1106,58 @@ export async function mount(container, params = new URLSearchParams()) {
       initComplete() {
         const input = container.querySelector('#FormatTable_wrapper .dt-search input');
         if (input) {
-          input.placeholder = '🔍 Cari Disini...';
+          input.placeholder = 'Cari Disini...';
+          const searchIcon = document.createElement('i');
+          searchIcon.className = 'fas fa-search flex-shrink-0';
+          searchIcon.style.color = 'var(--primary-color)';
+          searchIcon.setAttribute('aria-hidden', 'true');
+          input.parentElement?.prepend(searchIcon);
+
           const resetBtn = document.createElement('button');
           resetBtn.type = 'button';
           resetBtn.id = 'tx-reset-btn';
-          resetBtn.className = 'btn btn-sm text-primary';
+          resetBtn.className = 'btn btn-sm text-primary flex-shrink-0 p-1';
           resetBtn.title = 'Reset filter & urutan';
           resetBtn.innerHTML = '<i class="fas fa-redo"></i>';
           resetBtn.addEventListener('click', () => {
             const typeSelect = tableEl.querySelector('thead select');
             if (typeSelect) typeSelect.value = '';
-            dtTable?.search('').columns().search('').order([[0, 'desc']]).page.len(25).draw();
+            dtTable?.clear().rows.add(currentLoadedRows).search('').columns().search('').order([[0, 'desc']]).page.len(25).draw();
           }, { signal });
-          input.parentElement?.prepend(resetBtn);
+          input.parentElement?.append(resetBtn);
+
+          const tableContainer = container.querySelector('#tx-table-container');
+          const expandBtn = document.createElement('button');
+          expandBtn.type = 'button';
+          expandBtn.id = 'tx-expand-btn';
+          expandBtn.className = 'btn btn-sm text-primary flex-shrink-0 p-1 d-none d-md-inline-flex align-items-center';
+          const applyWideState = (isWide) => {
+            if (!tableContainer) return;
+            tableContainer.className = isWide ? 'container-fluid px-md-4' : 'container';
+            expandBtn.title = isWide ? 'Kecilkan lebar tabel' : 'Perlebar tabel (Full width)';
+            expandBtn.innerHTML = isWide ? '<i class="fas fa-compress-alt"></i>' : '<i class="fas fa-expand-alt"></i>';
+            expandBtn.setAttribute('aria-pressed', String(isWide));
+          };
+          applyWideState(localStorage.getItem('aruslog_tx_table_wide') === '1');
+          expandBtn.addEventListener('click', () => {
+            const nextWide = tableContainer?.classList.contains('container');
+            localStorage.setItem('aruslog_tx_table_wide', nextWide ? '1' : '0');
+            applyWideState(Boolean(nextWide));
+            dtTable?.columns.adjust();
+            dtTable?.responsive?.recalc();
+          }, { signal });
+          input.parentElement?.append(expandBtn);
         }
 
         const column = this.api().column(1);
         const select = document.createElement('select');
         select.className = 'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
-        select.style.maxWidth = '130px';
+        select.style.minWidth = '112px';
+        select.style.width = 'auto';
         select.style.cursor = 'pointer';
         select.innerHTML = [
-          '<option value="" class="text-white fw-bold bg-dark">Semua Tipe</option>',
-          ...JENIS_TRANSAKSI.map((x) => `<option value="${escapeHtml(x)}" class="text-white fw-bold bg-dark">${escapeHtml(x)}</option>`)
+          '<option value="" class="fw-semibold">Semua Tipe</option>',
+          ...JENIS_TRANSAKSI.map((x) => `<option value="${escapeHtml(x)}" class="fw-semibold">${escapeHtml(x)}</option>`)
         ].join('');
         select.addEventListener('change', function () {
           column.search(this.value).draw();
@@ -927,54 +1181,145 @@ export async function mount(container, params = new URLSearchParams()) {
     if (signal.aborted) return;
 
     try {
-      const [accounts, rows, cashFlowRows, compsRows] = await Promise.all([
-        rekeningModel.getAll(),
+      const accounts = await rekeningModel.getAll();
+      if (signal.aborted) return;
+
+      const selectedAccount = filterRekeningId
+        ? (accounts || []).find((a) => String(a.id) === String(filterRekeningId))
+        : null;
+      const isHartaAccount = Boolean(selectedAccount?.harta);
+
+      const dateRangeCol = container.querySelector('#date-range-col');
+      const chartCashflowCol = container.querySelector('#chart-cashflow-col');
+      const chartTreemapCol = container.querySelector('#chart-treemap-col');
+      if (dateRangeCol) dateRangeCol.classList.toggle('d-none', isHartaAccount);
+      if (chartCashflowCol) chartCashflowCol.classList.toggle('d-none', isHartaAccount);
+      if (chartTreemapCol) chartTreemapCol.classList.toggle('d-none', isHartaAccount);
+
+      const effStart = isHartaAccount ? undefined : startDate;
+      const effEnd = isHartaAccount ? undefined : endDate;
+
+      const [rows, cashFlowRows, hartaSaldoRow] = await Promise.all([
         transaksiModel.filter({
-          startDate,
-          endDate,
+          startDate: effStart,
+          endDate: effEnd,
           rekening: filterRekeningId || undefined,
-          limit: 5000
+          limit: 500
         }),
-        filterRekeningId
-          ? transaksiModel.rekeningCashFlowGraph(startDate, endDate, filterRekeningId)
-          : transaksiModel.cashFlowGraph(startDate, endDate),
-        filterRekeningId
-          ? transaksiModel.rekeningCompsGraph(startDate, endDate, filterRekeningId)
-          : transaksiModel.compsGraph(startDate, endDate)
+        isHartaAccount
+          ? Promise.resolve([])
+          : filterRekeningId
+            ? transaksiModel.rekeningCashFlowGraph(startDate, endDate, filterRekeningId)
+            : transaksiModel.cashFlowGraph(startDate, endDate),
+        isHartaAccount ? rekeningModel.getSaldoHarta(filterRekeningId) : Promise.resolve(null)
       ]);
 
       if (signal.aborted) return;
 
-      const liquidSaldo = (accounts || [])
-        .filter((a) => a.aktif && !a.harta)
-        .reduce((acc, a) => acc + (Number(a.saldo) || 0), 0);
-
-      let totalPemasukan = 0;
-      let totalPengeluaran = 0;
-      for (const r of cashFlowRows || []) {
-        const amt = Number(r.trans) || 0;
-        if (r.jenis_transaksi === 'Pemasukan') totalPemasukan += amt;
-        else if (r.jenis_transaksi === 'Pengeluaran') totalPengeluaran += amt;
+      if (saldoLabelEl) {
+        saldoLabelEl.textContent = selectedAccount ? selectedAccount.nama : 'Semua Rekening';
       }
 
-      textSaldoEl.textContent = formatIDR(liquidSaldo);
-      textPemasukanEl.textContent = formatIDR(totalPemasukan);
-      textPengeluaranEl.textContent = formatIDR(totalPengeluaran);
-      textNetEl.textContent = formatIDR(totalPemasukan - totalPengeluaran);
+      const labelInEl = container.querySelector('#label-pemasukan');
+      const labelOutEl = container.querySelector('#label-pengeluaran');
+      const labelNetEl = container.querySelector('#label-net');
 
-      renderCashFlowChart(chartCashflowEl, cashFlowRows, startDate, endDate, (dateStr) => {
-        dtTable?.columns().search('').column(8).search(dateStr).draw();
-      });
-      renderCompsTreemap(chartCompsEl, compsRows, (name, isRutin) => {
-        dtTable?.columns().search('')
-          .column(1).search('Pengeluaran')
-          .column(7).search(name)
-          .column(6).search(isRutin ? '^Rutin$' : 'Non Rutin', true, false)
-          .draw();
-      });
+      if (isHartaAccount) {
+        const soldQtyMap = new Map();
+        for (const r of rows || []) {
+          if (r.harta && r.jenis_transaksi === 'Pengeluaran' && r.relasi_transaksi) {
+            const relId = Number(r.relasi_transaksi);
+            soldQtyMap.set(relId, (soldQtyMap.get(relId) || 0) + (Number(r.kuantitas) || 1));
+          }
+        }
+        let totalNilaiAwal = 0;
+        let totalSusut = 0;
+        let totalNilaiSekarang = 0;
+        const nowMs = Date.now();
+        for (const r of rows || []) {
+          if (!r.harta || r.jenis_transaksi !== 'Pemasukan') continue;
+          const totalQty = Number(r.kuantitas) || 1;
+          const sisaQty = Math.max(0, totalQty - (soldQtyMap.get(Number(r.id)) || 0));
+          if (sisaQty <= 0) continue;
+          const unitInit = Number(r.nominal) || 0;
+          const susutPerMonth = Number(r.penyusutan_bunga) || 0;
+          const months = Math.max(0, Math.floor((nowMs - new Date(r.tanggal).getTime()) / (30.44 * 86400000)));
+          const unitNow = Math.max(1, unitInit - susutPerMonth * months);
+          totalNilaiAwal += unitInit * sisaQty;
+          totalNilaiSekarang += unitNow * sisaQty;
+          totalSusut += Math.max(0, unitInit - unitNow) * sisaQty;
+        }
+        const finalHartaSaldo = Number(hartaSaldoRow?.saldo ?? totalNilaiSekarang) || 0;
+        if (labelInEl) labelInEl.innerHTML = '<i class="fas fa-tag text-success me-1"></i>Nilai Perolehan';
+        if (labelOutEl) labelOutEl.innerHTML = '<i class="fas fa-arrow-trend-down text-danger me-1"></i>Penyusutan';
+        if (labelNetEl) labelNetEl.innerHTML = '<i class="fas fa-gem text-primary me-1"></i>Nilai Kini';
+        textSaldoEl.textContent = formatIDR(finalHartaSaldo);
+        textPemasukanEl.textContent = formatIDR(totalNilaiAwal);
+        textPengeluaranEl.textContent = formatIDR(totalSusut);
+        textNetEl.textContent = formatIDR(finalHartaSaldo);
+      } else {
+        const liquidSaldo = selectedAccount
+          ? (Number(selectedAccount.saldo) || 0)
+          : (accounts || [])
+              .filter((a) => a.aktif && !a.harta)
+              .reduce((acc, a) => acc + (Number(a.saldo) || 0), 0);
+
+        let totalPemasukan = 0;
+        let totalPengeluaran = 0;
+        for (const r of cashFlowRows || []) {
+          const amt = Number(r.trans) || 0;
+          if (r.jenis_transaksi === 'Pemasukan') totalPemasukan += amt;
+          else if (r.jenis_transaksi === 'Pengeluaran') totalPengeluaran += amt;
+        }
+
+        textSaldoEl.textContent = formatIDR(liquidSaldo);
+        textPemasukanEl.textContent = formatIDR(totalPemasukan);
+        textPengeluaranEl.textContent = formatIDR(totalPengeluaran);
+        textNetEl.textContent = formatIDR(totalPemasukan - totalPengeluaran);
+      }
+
+      currentLoadedRows = rows || [];
+
+      if (!isHartaAccount) {
+        renderCashFlowChart(chartCashflowEl, cashFlowRows, startDate, endDate, (dateStr) => {
+          const matched = currentLoadedRows.filter((r) => String(r.tanggal || '') === dateStr);
+          dtTable?.clear().rows.add(matched).search('').columns().search('').draw(false);
+          tableEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        renderCashflowSankey(chartCompsEl, rows, (info) => {
+          if (!info) return;
+          const matchNode = (r, nodeId, nodeName) => {
+            if (!nodeId) return false;
+            if (nodeId.startsWith('in:')) return !r.harta && r.jenis_transaksi === 'Pemasukan' && (r.kelompok || 'Pemasukan') === nodeName;
+            if (nodeId.startsWith('out:')) return !r.harta && r.jenis_transaksi === 'Pengeluaran' && (r.kelompok || 'Pengeluaran') === nodeName;
+            if (nodeId.startsWith('acc:')) return !r.harta && (r.nama_rekening_sumber === nodeName || r.nama_rekening_masuk === nodeName);
+            return false;
+          };
+          const matched = currentLoadedRows.filter((r) => {
+            if (info.isNode) return matchNode(r, info.id, info.name);
+            if (info.fromId?.startsWith('in:') && info.toId?.startsWith('acc:')) {
+              return !r.harta && r.jenis_transaksi === 'Pemasukan' && (r.kelompok || 'Pemasukan') === info.fromName && r.nama_rekening_masuk === info.toName;
+            }
+            if (info.fromId?.startsWith('acc:') && info.toId?.startsWith('out:')) {
+              return !r.harta && r.jenis_transaksi === 'Pengeluaran' && r.nama_rekening_sumber === info.fromName && (r.kelompok || 'Pengeluaran') === info.toName;
+            }
+            if (info.fromId?.startsWith('acc:') && info.toId?.startsWith('acc:')) {
+              return !r.harta && r.jenis_transaksi === 'Pindah Buku' && (
+                (r.nama_rekening_sumber === info.fromName && r.nama_rekening_masuk === info.toName) ||
+                (r.nama_rekening_sumber === info.toName && r.nama_rekening_masuk === info.fromName)
+              );
+            }
+            return false;
+          });
+          dtTable?.clear().rows.add(matched).search('').columns().search('').draw(false);
+          tableEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      }
 
       if (dtTable) {
-        dtTable.clear().rows.add(rows || []).draw(false);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (signal.aborted) return;
+        dtTable.clear().rows.add(currentLoadedRows).draw(false);
         dtTable.responsive?.recalc();
       }
     } catch (err) {
@@ -992,6 +1337,13 @@ export async function mount(container, params = new URLSearchParams()) {
       maxDate: 'today',
       dateFormat: 'd M Y',
       defaultDate: dateRange,
+      onReady(_dates, _str, fp) {
+        attachDateRangePresets(fp, (start, end) => {
+          startDate = formatDBDate(start);
+          endDate = formatDBDate(end);
+          refreshDashboard();
+        });
+      },
       onChange(selectedDates) {
         if (!selectedDates || selectedDates.length === 0) return;
         const start = selectedDates[0];
@@ -999,6 +1351,7 @@ export async function mount(container, params = new URLSearchParams()) {
         startDate = formatDBDate(start);
         endDate = formatDBDate(end);
         if (selectedDates.length === 2 || plugins.length === 0) {
+          setSessionDateRange(startDate, endDate);
           refreshDashboard();
         }
       }
@@ -1081,6 +1434,92 @@ export async function mount(container, params = new URLSearchParams()) {
     } finally {
       submitBtn.disabled = false;
       submitBtn.value = 'Simpan Review & Lampiran';
+    }
+  }, { signal });
+
+  disposeHartaBtn?.addEventListener('click', async () => {
+    if (!currentDialogTx) return;
+    const tx = currentDialogTx;
+    const sisaQty = Math.max(0, Number(disposeHartaBtn.dataset.sisaQty || tx.kuantitas || 1));
+    if (sisaQty <= 0) return;
+
+    const dep = computeRowDepreciation(tx);
+    const effNom = dep ? dep.unitNow : (Number(tx.nominal) || 0);
+
+    let action = 'sell';
+    if (window.Swal?.fire) {
+      const choice = await window.Swal.fire({
+        title: 'Hapus / Jual Aset',
+        html: `<div class="text-start small">Pilih tindakan untuk <strong>${escapeHtml(tx.barang || 'Aset')}</strong> (sisa <strong>${sisaQty} Qty</strong>):<br><br><strong>Dijual:</strong> Catat hasil penjualan masuk ke rekening kas.<br><strong>Hapus Tanpa Dijual:</strong> Keluarkan dari aset harta (rusak/hilang/dihapusbukukan).</div>`,
+        icon: 'question',
+        target: '#tx-detail-dialog',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'Dijual',
+        denyButtonText: 'Hapus Tanpa Dijual',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#04a5e5',
+        denyButtonColor: '#dc3545'
+      });
+      if (choice.isConfirmed) action = 'sell';
+      else if (choice.isDenied) action = 'writeoff';
+      else return;
+    }
+
+    if (action === 'sell') {
+      MODAL.close();
+      window.location.hash = `#/record?sell_harta=${encodeURIComponent(tx.id)}`;
+      return;
+    }
+
+    let qtyToDispose = sisaQty;
+    if (sisaQty > 1 && window.Swal?.fire) {
+      const qtyPrompt = await window.Swal.fire({
+        title: 'Jumlah Unit Dihapus',
+        input: 'number',
+        inputValue: sisaQty,
+        inputAttributes: { min: 1, max: sisaQty, step: 1 },
+        target: '#tx-detail-dialog',
+        showCancelButton: true,
+        confirmButtonText: 'Hapus Aset',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#dc3545',
+        inputValidator: (val) => {
+          const n = Number(val);
+          if (!Number.isFinite(n) || n <= 0 || n > sisaQty) {
+            return `Masukkan jumlah antara 1 dan ${sisaQty}`;
+          }
+          return null;
+        }
+      });
+      if (!qtyPrompt.isConfirmed) return;
+      qtyToDispose = Number(qtyPrompt.value);
+    }
+
+    try {
+      await transaksiModel.insertTransaksi({
+        jenis_transaksi: 'Pengeluaran',
+        harta: true,
+        rutin: false,
+        barang: tx.barang || 'Penghapusan Aset',
+        kelompok: tx.kelompok || null,
+        rekening_sumber: tx.rekening_masuk,
+        rekening_masuk: null,
+        nominal: effNom,
+        nominal_asing: 0,
+        kuantitas: qtyToDispose,
+        penyusutan_bunga: 0,
+        tanggal: formatDBDate(new Date()),
+        relasi_transaksi: tx.id,
+        attachment: null,
+        keterangan: 'Penghapusan aset tanpa dijual',
+        review: null
+      });
+      MODAL.close();
+      showAlert(`Aset "${tx.barang}" (${qtyToDispose} Qty) berhasil dihapusbukukan.`, 'success');
+      await refreshDashboard();
+    } catch (err) {
+      showAlert(err?.message || 'Gagal menghapus aset.', 'danger');
     }
   }, { signal });
 

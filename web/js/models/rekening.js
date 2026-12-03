@@ -135,19 +135,24 @@ export async function getSaldoHarta(id) {
     `SELECT
       r.id,
       r.nama,
-      SUM(MAX(1,
-        (t.nominal - (t.penyusutan_bunga * CAST((julianday('now') - julianday(t.tanggal)) / 30.44 AS INTEGER))) * t.kuantitas
-      )) AS saldo
+      IFNULL(SUM(
+        CASE WHEN (t.kuantitas - IFNULL((
+          SELECT SUM(o.kuantitas) FROM TRANSAKSI o
+          WHERE o.harta = 1 AND o.jenis_transaksi = 'Pengeluaran' AND o.relasi_transaksi = t.id
+        ), 0)) > 0
+        THEN MAX(1,
+          (t.nominal - (t.penyusutan_bunga * CAST((julianday('now') - julianday(t.tanggal)) / 30.44 AS INTEGER)))
+        ) * (t.kuantitas - IFNULL((
+          SELECT SUM(o.kuantitas) FROM TRANSAKSI o
+          WHERE o.harta = 1 AND o.jenis_transaksi = 'Pengeluaran' AND o.relasi_transaksi = t.id
+        ), 0))
+        ELSE 0 END
+      ), 0) AS saldo
     FROM REKENING r
     LEFT JOIN TRANSAKSI t ON t.rekening_masuk = r.id
-    WHERE t.harta = 1
-      AND r.id = ?
+      AND t.harta = 1
       AND t.jenis_transaksi = 'Pemasukan'
-      AND t.id NOT IN (
-        SELECT relasi_transaksi
-        FROM TRANSAKSI
-        WHERE harta = 1 AND jenis_transaksi = 'Pengeluaran' AND relasi_transaksi IS NOT NULL
-      )
+    WHERE r.id = ?
     GROUP BY r.id, r.nama`,
     [id]
   );

@@ -1,8 +1,34 @@
-import { escapeHtml, formatIDR, formatDBDate, showAlert } from '../utils.js';
+import { escapeHtml, formatIDR, formatDBDate, showAlert, attachDateRangePresets, getSessionDateRange, setSessionDateRange, ensureSlimSelect } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import { db } from '../db/client.js';
 
 const PRESET_STORAGE_KEY = 'aruslog_analisis_presets_v1';
+const CSV_COLS = [
+  'id', 'tanggal', 'jenis_transaksi', 'harta', 'barang', 'rekening_sumber',
+  'nama_rekening_sumber', 'rekening_masuk', 'nama_rekening_masuk', 'nominal',
+  'nominal_asing', 'kuantitas', 'penyusutan_bunga', 'rutin', 'kelompok',
+  'relasi_transaksi', 'attachment', 'keterangan', 'review', 'created_at'
+];
+
+const quoteCSV = (v) => {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+function formatCsvStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+function downloadCsvBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename, style: 'display:none' });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 const DEFAULT_CHART_TARGET = 'chart';
 const STYLE_ID = 'aruslog-analisis-styles';
 const ANALISIS_CSS = `
@@ -11,9 +37,9 @@ const ANALISIS_CSS = `
     font-family: var(--font-head);
   }
   .analisis-card {
-    border: 1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);
-    border-radius: 12px;
-    background-color: var(--bg-color);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 1rem;
+    background-color: var(--bs-card-bg);
     box-shadow: 0 2px 10px color-mix(in srgb, var(--shadow-color, var(--black-color)) 8%, transparent);
   }
   .analisis-btn-primary {
@@ -62,10 +88,10 @@ const ANALISIS_CSS = `
     opacity: 0.5;
   }
   .analisis-status-bar {
-    background-color: var(--white-color-0);
-    border-left: 3px solid var(--primary-color);
-    border-radius: 8px;
-    padding: 0.5rem 0.75rem;
+    background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent);
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.85rem;
   }
 `;
 const WEBMCP_ANALISIS_TOOL_NAMES = [
@@ -78,7 +104,9 @@ const WEBMCP_ANALISIS_TOOL_NAMES = [
 let isMounted = false;
 let rootContainer = null;
 let datePicker = null;
+let presetSlimSelect = null;
 let kelompokChart = null;
+let treemapChart = null;
 let rutinChart = null;
 let dailyTrendChart = null;
 let viewAbortController = null;
@@ -152,7 +180,7 @@ function mapRawRow(row) {
 }
 
 function destroyCharts() {
-  for (const chart of [kelompokChart, rutinChart, dailyTrendChart]) {
+  for (const chart of [kelompokChart, treemapChart, rutinChart, dailyTrendChart]) {
     if (chart) {
       try {
         chart.destroy();
@@ -162,8 +190,36 @@ function destroyCharts() {
     }
   }
   kelompokChart = null;
+  treemapChart = null;
   rutinChart = null;
   dailyTrendChart = null;
+}
+
+function renderKelompokTreemap(compsRows) {
+  const containerEl = rootContainer?.querySelector('#analisis-treemap-chart');
+  if (!containerEl || !window.Highcharts) return;
+  const data = (compsRows || [])
+    .map((r) => ({
+      name: String(r.name || 'Lainnya'),
+      value: Number(r.value) || 0,
+      color: r.color || '#f44336aa'
+    }))
+    .filter((p) => p.value > 0);
+  if (data.length === 0) {
+    containerEl.innerHTML = '<div class="text-muted text-center py-5 small">Tidak ada data pengeluaran pada rentang ini.</div>';
+    return;
+  }
+  treemapChart = window.Highcharts.chart(containerEl, {
+    chart: { type: 'treemap', backgroundColor: 'transparent', plotBackgroundColor: 'transparent', height: 340 },
+    credits: { enabled: false },
+    tooltip: { pointFormat: '<b>{point.name}</b>: Rp {point.value:,.0f}' },
+    series: [{
+      type: 'treemap',
+      layoutAlgorithm: 'squarified',
+      data
+    }],
+    title: false
+  });
 }
 
 function containerIdFor(target) {
@@ -359,6 +415,13 @@ function refreshPresetSelect(selectedName = '') {
 
   if (selectedName && Object.hasOwn(presets, selectedName)) {
     selectEl.value = selectedName;
+  }
+  if (presetSlimSelect) {
+    presetSlimSelect.setData([
+      { text: 'Preset tersimpan...', value: '', placeholder: true },
+      ...names.map((name) => ({ text: name, value: name }))
+    ]);
+    presetSlimSelect.setSelected(selectedName && Object.hasOwn(presets, selectedName) ? selectedName : '', false);
   }
   updatePresetButtons();
 }
@@ -824,7 +887,7 @@ function renderTopItemsTable(spendingRows) {
     .map((item, idx) => {
       const rutinBadge = Boolean(item.rutin)
         ? '<span class="badge text-bg-info ms-1">Rutin</span>'
-        : '<span class="badge text-bg-light text-dark border ms-1">Non-Rutin</span>';
+        : '<span class="badge bg-body-secondary text-body border ms-1">Non-Rutin</span>';
       const kelompok = item.kelompok && String(item.kelompok).trim() ? item.kelompok : 'Lainnya';
 
       return `
@@ -847,7 +910,10 @@ async function refreshData() {
 
   setAiStatus('Memuat data transaksi...');
   try {
-    const rows = await transaksiModel.getInRange(currentStartDate, currentEndDate);
+    const [rows, compsRows] = await Promise.all([
+      transaksiModel.getInRange(currentStartDate, currentEndDate),
+      transaksiModel.compsGraph(currentStartDate, currentEndDate)
+    ]);
     if (!isMounted) return;
 
     const safeRows = rows || [];
@@ -860,6 +926,7 @@ async function refreshData() {
     destroyCharts();
     renderSummaryKpis(safeRows);
     renderKelompokChart(spendingRows);
+    renderKelompokTreemap(compsRows);
     renderRutinChart(cashRows);
     renderDailyTrendChart(cashRows);
     renderTopItemsTable(spendingRows);
@@ -877,23 +944,47 @@ async function refreshData() {
   }
 }
 
+function parseYmdToDate(ymd) {
+  const [y, m, d] = String(ymd || '').split('-').map(Number);
+  if (!y || !m || !d) return new Date();
+  return new Date(y, m - 1, d);
+}
+
 function initDatePicker() {
-  const input = rootContainer?.querySelector('#analisis-date-range');
-  if (!input || !window.flatpickr) return;
+  const startInput = rootContainer?.querySelector('#analisis-start-date');
+  const endInput = rootContainer?.querySelector('#analisis-end-date');
+  if (!startInput || !endInput || !window.flatpickr) return;
 
   destroyDatePicker();
-  datePicker = window.flatpickr(input, {
+  if (presetSlimSelect) {
+    try {
+      presetSlimSelect.destroy();
+    } catch {
+      // Ignore destroy errors
+    }
+    presetSlimSelect = null;
+  }
+  const plugins = window.rangePlugin ? [new window.rangePlugin({ input: endInput })] : [];
+  datePicker = window.flatpickr(startInput, {
     disableMobile: true,
-    mode: 'range',
-    dateFormat: 'Y-m-d',
-    altInput: true,
-    altFormat: 'd M Y',
-    altInputClass: 'form-control',
-    defaultDate: [currentStartDate, currentEndDate],
-    onClose(selectedDates) {
-      if (selectedDates.length === 2) {
-        currentStartDate = formatDBDate(selectedDates[0]);
-        currentEndDate = formatDBDate(selectedDates[1]);
+    plugins,
+    dateFormat: 'd M Y',
+    defaultDate: [parseYmdToDate(currentStartDate), parseYmdToDate(currentEndDate)],
+    onReady(_dates, _str, fp) {
+      attachDateRangePresets(fp, (start, end) => {
+        currentStartDate = formatDBDate(start);
+        currentEndDate = formatDBDate(end);
+        refreshData();
+      });
+    },
+    onChange(selectedDates) {
+      if (!selectedDates || selectedDates.length === 0) return;
+      const start = selectedDates[0];
+      const end = selectedDates[1] || start;
+      currentStartDate = formatDBDate(start);
+      currentEndDate = formatDBDate(end);
+      if (selectedDates.length === 2 || plugins.length === 0) {
+        setSessionDateRange(currentStartDate, currentEndDate);
         refreshData();
       }
     }
@@ -981,7 +1072,7 @@ function createWebMCPAnalyticsTools() {
           currentEndDate = params.endDate.trim();
           if (datePicker && typeof datePicker.setDate === 'function') {
             try {
-              datePicker.setDate([currentStartDate, currentEndDate], false);
+              datePicker.setDate([parseYmdToDate(currentStartDate), parseYmdToDate(currentEndDate)], false);
             } catch {
               // Ignore Flatpickr setDate errors
             }
@@ -1217,14 +1308,16 @@ function registerWebMCPAnalytics() {
   const tools = createWebMCPAnalyticsTools();
 
   const mc =
-    (typeof navigator !== 'undefined' && navigator.modelContext) ||
     (typeof document !== 'undefined' && document.modelContext) ||
+    (typeof navigator !== 'undefined' && navigator.modelContext) ||
     null;
 
   if (mc && typeof mc.registerTool === 'function') {
     for (const tool of tools) {
       try {
-        mc.registerTool(tool);
+        Promise.resolve(mc.registerTool(tool)).catch((err) => {
+          console.warn('WebMCP analytics tool registration rejected:', err);
+        });
       } catch (err) {
         console.warn('WebMCP analytics tool registration failed:', err);
       }
@@ -1244,14 +1337,14 @@ function registerWebMCPAnalytics() {
 
 function unregisterWebMCPAnalytics() {
   const mc =
-    (typeof navigator !== 'undefined' && navigator.modelContext) ||
     (typeof document !== 'undefined' && document.modelContext) ||
+    (typeof navigator !== 'undefined' && navigator.modelContext) ||
     null;
 
   if (mc && typeof mc.unregisterTool === 'function') {
     for (const name of WEBMCP_ANALISIS_TOOL_NAMES) {
       try {
-        mc.unregisterTool(name);
+        Promise.resolve(mc.unregisterTool(name)).catch(() => {});
       } catch {
         // Ignore unregister errors
       }
@@ -1276,81 +1369,76 @@ function unregisterWebMCPAnalytics() {
 function buildSkeletonHtml() {
   return `
     <div class="container py-3">
-      <!-- Header & Date Range Selector -->
-      <div class="card analisis-card mb-3">
-        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold mb-1 analisis-title"><i class="fas fa-chart-line me-2"></i>Analisis Keuangan</h5>
-            <div id="analisis-tx-count" class="small text-muted">Memuat data...</div>
+      <!-- Hero Summary & Date Range Selector -->
+      <div class="card analisis-card rounded-4 overflow-hidden mb-3">
+        <div class="card-body p-3 p-sm-4">
+          <div class="d-flex flex-column flex-lg-row justify-content-between align-items-center gap-3 mb-3 text-center text-lg-start">
+            <div>
+              <h5 class="fw-bold mb-1 analisis-title"><i class="fas fa-chart-line me-2"></i>Analisis Keuangan</h5>
+              <div id="analisis-tx-count" class="small text-muted">Memuat data...</div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-lg-end gap-2 mx-auto mx-lg-0">
+              <div class="date-range input-group" style="width: min(100%, 340px);">
+                <input class="form-control" id="analisis-start-date" type="text" placeholder="Mulai" readonly>
+                <span class="input-group-text">s/d</span>
+                <input class="form-control" id="analisis-end-date" type="text" placeholder="Akhir" readonly>
+              </div>
+              <button type="button" id="btn-download-csv" class="btn btn-sm analisis-btn-outline flex-shrink-0" title="Ekspor transaksi rentang tanggal aktif ke CSV">
+                <i class="fas fa-file-csv me-1"></i>Ekspor CSV
+              </button>
+            </div>
           </div>
-          <div class="d-flex align-items-center gap-2">
-            <label for="analisis-date-range" class="small text-muted fw-semibold text-nowrap mb-0">Periode:</label>
-            <input type="text" id="analisis-date-range" class="form-control form-control-sm" style="min-width: 215px;" placeholder="Pilih rentang tanggal" readonly>
+          <div class="row g-2">
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 h-100 text-center" style="background: color-mix(in srgb, var(--bs-success) 10%, transparent); border: 1px solid color-mix(in srgb, var(--bs-success) 24%, transparent);">
+                <div class="small text-muted fw-semibold mb-1">Total Pemasukan</div>
+                <div id="analisis-total-masuk" class="fs-5 fw-bold text-success" style="font-variant-numeric: tabular-nums;">Rp 0</div>
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 h-100 text-center" style="background: color-mix(in srgb, var(--bs-danger) 10%, transparent); border: 1px solid color-mix(in srgb, var(--bs-danger) 24%, transparent);">
+                <div class="small text-muted fw-semibold mb-1">Total Pengeluaran</div>
+                <div id="analisis-total-keluar" class="fs-5 fw-bold text-danger" style="font-variant-numeric: tabular-nums;">Rp 0</div>
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 h-100 text-center" style="background: color-mix(in srgb, var(--primary-color) 10%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 26%, transparent);">
+                <div class="small text-muted fw-semibold mb-1">Selisih (Net Cashflow)</div>
+                <div id="analisis-net-cashflow" class="fs-5 fw-bold text-primary" style="font-variant-numeric: tabular-nums;">Rp 0</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- KPI Cards -->
-      <div class="row g-3 mb-4">
-        <div class="col-12 col-md-4">
-          <div class="card border-0 border-start border-4 border-success shadow-sm rounded-4 h-100">
-            <div class="card-body py-3">
-              <div class="small text-muted fw-semibold">Total Pemasukan</div>
-              <div id="analisis-total-masuk" class="fs-5 fw-bold text-success">Rp 0</div>
+      <!-- Row 1: Daily Trend (wide) + Rutin vs Non-Rutin (narrow) -->
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-8">
+          <div class="card rounded-4 overflow-hidden h-100">
+            <div class="card-header bg-transparent border-0 pt-3 px-3">
+              <h6 class="fw-bold mb-0"><i class="fas fa-wave-square me-2 text-info"></i>Tren Harian Pemasukan & Pengeluaran</h6>
+            </div>
+            <div class="card-body">
+              <div id="analisis-trend-chart" style="min-height: 300px;"></div>
             </div>
           </div>
         </div>
-        <div class="col-12 col-md-4">
-          <div class="card border-0 border-start border-4 border-danger shadow-sm rounded-4 h-100">
-            <div class="card-body py-3">
-              <div class="small text-muted fw-semibold">Total Pengeluaran</div>
-              <div id="analisis-total-keluar" class="fs-5 fw-bold text-danger">Rp 0</div>
+        <div class="col-12 col-lg-4">
+          <div class="card rounded-4 overflow-hidden h-100">
+            <div class="card-header bg-transparent border-0 pt-3 px-3">
+              <h6 class="fw-bold mb-0"><i class="fas fa-balance-scale me-2 text-warning"></i>Rutin vs Non-Rutin</h6>
             </div>
-          </div>
-        </div>
-        <div class="col-12 col-md-4">
-          <div class="card border-0 border-start border-4 border-primary shadow-sm rounded-4 h-100">
-            <div class="card-body py-3">
-              <div class="small text-muted fw-semibold">Selisih (Net Cashflow)</div>
-              <div id="analisis-net-cashflow" class="fs-5 fw-bold text-primary">Rp 0</div>
+            <div class="card-body">
+              <div id="analisis-rutin-chart" style="min-height: 300px;"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- AI / WebMCP Dynamic Charts & Local Presets -->
-      <div class="card analisis-card mb-4">
-        <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <h6 class="fw-bold mb-0"><i class="fas fa-robot me-2" style="color: var(--primary-color);"></i>Grafik Dinamis AI (WebMCP) & Preset Lokal</h6>
-          <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 fw-semibold" id="btn-toggle-log" style="color: var(--primary-color);">Log Transformasi</button>
-        </div>
-        <div class="card-body">
-          <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-            <select class="form-select form-select-sm flex-grow-1" id="preset-select" style="min-width: 180px; max-width: 280px;">
-              <option value="">Preset tersimpan...</option>
-            </select>
-            <button type="button" class="btn btn-sm analisis-btn-outline" id="preset-load" title="Muat preset" disabled>
-              <i class="fas fa-play me-1"></i>Muat
-            </button>
-            <button type="button" class="btn btn-sm analisis-btn-primary" id="preset-save" title="Simpan grafik saat ini sebagai preset" disabled>
-              <i class="fas fa-save me-1"></i>Simpan
-            </button>
-            <button type="button" class="btn btn-sm analisis-btn-danger" id="preset-delete" title="Hapus preset" disabled>
-              <i class="fas fa-trash me-1"></i>Hapus
-            </button>
-          </div>
-          <div id="analisis-ai-status" class="analisis-status-bar small text-muted mb-2">Menunggu data transaksi...</div>
-          <pre id="analisis-transform-log" class="small bg-body-tertiary p-2 rounded d-none mb-3" style="white-space: pre-wrap;">Belum ada transformasi yang dijalankan.</pre>
-          <div id="charts-container">
-            <div id="chart"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Breakdown Charts Row -->
-      <div class="row g-3 mb-4">
-        <div class="col-12 col-lg-6">
-          <div class="card border-0 shadow-sm rounded-4 h-100">
+      <!-- Row 2: Category Breakdown + Top 10 Spending -->
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-5">
+          <div class="card rounded-4 overflow-hidden h-100">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
               <h6 class="fw-bold mb-0"><i class="fas fa-chart-pie me-2 text-primary"></i>Pengeluaran per Kelompok</h6>
             </div>
@@ -1359,50 +1447,75 @@ function buildSkeletonHtml() {
             </div>
           </div>
         </div>
-        <div class="col-12 col-lg-6">
-          <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="col-12 col-lg-7">
+          <div class="card rounded-4 overflow-hidden h-100">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
-              <h6 class="fw-bold mb-0"><i class="fas fa-balance-scale me-2 text-warning"></i>Rutin vs Non-Rutin</h6>
+              <h6 class="fw-bold mb-0"><i class="fas fa-fire me-2 text-danger"></i>10 Pengeluaran Terbesar</h6>
             </div>
-            <div class="card-body">
-              <div id="analisis-rutin-chart" style="min-height: 320px;"></div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="analisis-table-head">
+                    <tr>
+                      <th style="width: 48px;">#</th>
+                      <th>Item / Barang</th>
+                      <th>Kelompok</th>
+                      <th class="text-end">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analisis-top-items-body">
+                    <tr>
+                      <td colspan="4" class="text-center text-muted py-4">Memuat data...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Daily Trend Chart -->
-      <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <!-- Row 2.5: Treemap Komposisi Pengeluaran Berdasarkan Kelompok -->
+      <div class="card rounded-4 overflow-hidden mb-3">
         <div class="card-header bg-transparent border-0 pt-3 px-3">
-          <h6 class="fw-bold mb-0"><i class="fas fa-wave-square me-2 text-info"></i>Tren Harian Pemasukan & Pengeluaran</h6>
+          <h6 class="fw-bold mb-0"><i class="fas fa-th-large me-2 text-danger"></i>Komposisi Pengeluaran Berdasarkan Kelompok</h6>
         </div>
         <div class="card-body">
-          <div id="analisis-trend-chart" style="min-height: 300px;"></div>
+          <div id="analisis-treemap-chart" style="min-height: 340px;"></div>
         </div>
       </div>
 
-      <!-- Top Spending Items -->
-      <div class="card border-0 shadow-sm rounded-4 mb-4">
-        <div class="card-header bg-transparent border-0 pt-3 px-3">
-          <h6 class="fw-bold mb-0"><i class="fas fa-fire me-2 text-danger"></i>10 Pengeluaran Terbesar</h6>
+      <!-- Row 3: AI / WebMCP Dynamic Charts & Local Presets -->
+      <div class="card analisis-card rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h6 class="fw-bold mb-0"><i class="fas fa-robot me-2" style="color: var(--primary-color);"></i>Grafik Dinamis AI (WebMCP) & Preset Lokal</h6>
+          <button type="button" class="btn btn-sm analisis-btn-outline" id="btn-toggle-log">Log Transformasi</button>
         </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th style="width: 48px;">#</th>
-                  <th>Item / Barang</th>
-                  <th>Kelompok</th>
-                  <th class="text-end">Total</th>
-                </tr>
-              </thead>
-              <tbody id="analisis-top-items-body">
-                <tr>
-                  <td colspan="4" class="text-center text-muted py-4">Memuat data...</td>
-                </tr>
-              </tbody>
-            </table>
+        <div class="card-body">
+          <div class="row g-2 align-items-center mb-3">
+            <div class="col-12 col-md">
+              <div class="input-group input-group-sm">
+                <select class="form-select" id="preset-select">
+                  <option value="">Preset tersimpan...</option>
+                </select>
+                <button type="button" class="btn analisis-btn-outline" id="preset-load" title="Muat preset" disabled>
+                  <i class="fas fa-play me-1"></i>Muat
+                </button>
+              </div>
+            </div>
+            <div class="col-12 col-md-auto d-flex gap-2">
+              <button type="button" class="btn btn-sm analisis-btn-primary flex-fill flex-md-grow-0" id="preset-save" title="Simpan grafik saat ini sebagai preset" disabled>
+                <i class="fas fa-save me-1"></i>Simpan
+              </button>
+              <button type="button" class="btn btn-sm analisis-btn-danger flex-fill flex-md-grow-0" id="preset-delete" title="Hapus preset" disabled>
+                <i class="fas fa-trash me-1"></i>Hapus
+              </button>
+            </div>
+          </div>
+          <div id="analisis-ai-status" class="analisis-status-bar small text-muted mb-2">Menunggu data transaksi...</div>
+          <pre id="analisis-transform-log" class="small bg-body-tertiary p-2 rounded d-none mb-3" style="white-space: pre-wrap;">Belum ada transformasi yang dijalankan.</pre>
+          <div id="charts-container">
+            <div id="chart"></div>
           </div>
         </div>
       </div>
@@ -1431,12 +1544,48 @@ export async function mount(container, _params) {
   const { signal } = viewAbortController;
 
   const range = getDefaultMonthRange();
-  currentStartDate = range.start;
-  currentEndDate = range.end;
+  const savedRange = getSessionDateRange(range.start, range.end);
+  currentStartDate = savedRange.start;
+  currentEndDate = savedRange.end;
 
   container.innerHTML = buildSkeletonHtml();
   initDatePicker();
   bindDynamicChartEvents(signal);
+
+  await ensureSlimSelect().catch(() => false);
+  if (!isMounted || signal.aborted) return;
+  const presetSelectEl = container.querySelector('#preset-select');
+  if (presetSelectEl && window.SlimSelect) {
+    presetSlimSelect = new window.SlimSelect({
+      select: presetSelectEl,
+      settings: {
+        placeholderText: 'Preset tersimpan...',
+        searchPlaceholder: 'Cari preset...',
+        allowDeselect: true
+      }
+    });
+  }
+
+  const csvBtn = container.querySelector('#btn-download-csv');
+  csvBtn?.addEventListener('click', async () => {
+    if (!currentStartDate || !currentEndDate) {
+      showAlert('Silakan pilih rentang tanggal terlebih dahulu.', 'warning');
+      return;
+    }
+    csvBtn.disabled = true;
+    try {
+      const rows = await transaksiModel.getInRange(currentStartDate, currentEndDate);
+      if (!isMounted || signal.aborted) return;
+      const lines = ['sep=,', CSV_COLS.map(quoteCSV).join(',')];
+      for (const r of rows || []) lines.push(CSV_COLS.map((c) => quoteCSV(r[c])).join(','));
+      downloadCsvBlob(new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }), `aruslog_export_${formatCsvStamp()}.csv`);
+      showAlert(`Berhasil mengekspor ${rows?.length || 0} transaksi ke CSV.`, 'success');
+    } catch (err) {
+      showAlert(`Gagal mengekspor CSV: ${err?.message || err}`, 'danger');
+    } finally {
+      if (isMounted) csvBtn.disabled = false;
+    }
+  }, { signal });
   await loadPresets();
   if (!isMounted || signal.aborted) return;
   refreshPresetSelect();
@@ -1468,6 +1617,14 @@ export function unmount() {
   destroyCharts();
   destroyDynamicCharts();
   destroyDatePicker();
+  if (presetSlimSelect) {
+    try {
+      presetSlimSelect.destroy();
+    } catch {
+      // Ignore destroy errors
+    }
+    presetSlimSelect = null;
+  }
   currentRawData = [];
   currentGraphData = null;
   lastTransformCode = null;

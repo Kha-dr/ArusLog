@@ -4,7 +4,10 @@ import {
   formatIDR,
   formatDBDate,
   toDateShortMonth,
-  showAlert
+  showAlert,
+  attachDateRangePresets,
+  getSessionDateRange,
+  setSessionDateRange
 } from '../utils.js';
 import * as rekeningModel from '../models/rekening.js';
 
@@ -360,6 +363,28 @@ async function handleFormSubmit(event) {
   }
 }
 
+let currentTipeFilter = '';
+let currentJenisFilter = '';
+
+function getFilteredAccounts() {
+  return (accountsCache || []).filter((a) => {
+    const saldo = Number(a.saldo ?? 0);
+    const isHarta = Boolean(a.harta);
+    const isHutang = !isHarta && (Boolean(a.hutang) || saldo < 0);
+    if (currentTipeFilter === 'properti' && !isHarta) return false;
+    if (currentTipeFilter === 'hutang' && !isHutang) return false;
+    if (currentTipeFilter === 'kas' && (isHarta || isHutang)) return false;
+    if (currentJenisFilter && String(a.jenis_uang || '') !== currentJenisFilter) return false;
+    return true;
+  });
+}
+
+function applyRekeningTableFilter() {
+  if (!dtTable) return;
+  dtTable.clear().rows.add(getFilteredAccounts()).draw(false);
+  dtTable.responsive?.recalc();
+}
+
 async function refreshData() {
   if (!isMounted || !rootContainer) return;
 
@@ -374,10 +399,7 @@ async function refreshData() {
 
     accountsCache = accounts || [];
     renderSummarySection(summary, jenisRows);
-    if (dtTable) {
-      dtTable.clear().rows.add(accountsCache).draw(false);
-      dtTable.responsive?.recalc();
-    }
+    applyRekeningTableFilter();
     await renderCashFlowChart();
   } catch (err) {
     console.error('Failed loading rekening view:', err);
@@ -404,6 +426,13 @@ function initDatePicker() {
     maxDate: 'today',
     dateFormat: 'd M Y',
     defaultDate: [parseLocalDate(currentStartDate), parseLocalDate(currentEndDate)],
+    onReady(_dates, _str, fp) {
+      attachDateRangePresets(fp, (start, end) => {
+        currentStartDate = formatDBDate(start);
+        currentEndDate = formatDBDate(end);
+        renderCashFlowChart();
+      });
+    },
     onChange(selectedDates) {
       if (!selectedDates || selectedDates.length === 0) return;
       const start = selectedDates[0];
@@ -411,6 +440,7 @@ function initDatePicker() {
       currentStartDate = formatDBDate(start);
       currentEndDate = formatDBDate(end);
       if (selectedDates.length === 2 || plugins.length === 0) {
+        setSessionDateRange(currentStartDate, currentEndDate);
         renderCashFlowChart();
       }
     }
@@ -431,27 +461,29 @@ function buildSkeletonHtml() {
         </button>
       </div>
 
-      <div class="card border-0 shadow-sm rounded-4 mb-3 text-white" style="background-color: var(--primary-color);">
-        <div class="card-body p-4 text-center">
-          <div class="text-uppercase small fw-bold opacity-75 mb-1">$ Net Worth $</div>
-          <h2 id="rekening-net-worth" class="fw-bold mb-3">Rp 0</h2>
+      <div class="card shadow-sm rounded-4 mb-3 overflow-hidden" style="background: color-mix(in srgb, var(--primary-color) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 28%, transparent); color: var(--black-color);">
+        <div class="card-body p-3 p-sm-4 text-center">
+          <span class="d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill fw-semibold mb-2" style="background: color-mix(in srgb, var(--primary-color) 18%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 30%, transparent); color: var(--black-color); font-size: 0.72rem; letter-spacing: 0.08em;">
+            <i class="fas fa-chart-line" style="color: var(--primary-color);"></i>KEKAYAAN BERSIH <i class="fas fa-circle-info opacity-75" style="cursor: help;" title="Total seluruh rekening (termasuk aset/harta dan rekening non-aktif)"></i>
+          </span>
+          <h2 id="rekening-net-worth" class="fw-bold mb-3" style="font-variant-numeric: tabular-nums; color: var(--black-color);">Rp 0</h2>
           <div class="row g-2 text-start">
-            <div class="col-12 col-md-4">
-              <div class="bg-white bg-opacity-10 rounded-3 p-2 px-3">
-                <div class="small opacity-75">Liquid Cash</div>
-                <div id="rekening-liquid-cash" class="fw-bold">Rp 0</div>
+            <div class="col-12 col-sm-4">
+              <div class="rounded-3 p-2 px-3 d-flex d-sm-block justify-content-between align-items-center" style="background: color-mix(in srgb, var(--white-color) 65%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 16%, transparent);">
+                <div class="small text-secondary"><i class="fas fa-coins me-1" style="color: var(--primary-color);"></i>Liquid Cash</div>
+                <div id="rekening-liquid-cash" class="fw-bold" style="font-variant-numeric: tabular-nums;">Rp 0</div>
               </div>
             </div>
-            <div class="col-12 col-md-4">
-              <div class="bg-white bg-opacity-10 rounded-3 p-2 px-3">
-                <div class="small opacity-75">Total Hutang / CC</div>
-                <div id="rekening-total-debt" class="fw-bold">Rp 0</div>
+            <div class="col-12 col-sm-4">
+              <div class="rounded-3 p-2 px-3 d-flex d-sm-block justify-content-between align-items-center" style="background: color-mix(in srgb, var(--white-color) 65%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 16%, transparent);">
+                <div class="small text-secondary"><i class="fas fa-credit-card me-1" style="color: var(--red-color);"></i>Hutang / CC</div>
+                <div id="rekening-total-debt" class="fw-bold" style="font-variant-numeric: tabular-nums;">Rp 0</div>
               </div>
             </div>
-            <div class="col-12 col-md-4">
-              <div class="bg-white bg-opacity-10 rounded-3 p-2 px-3">
-                <div class="small opacity-75">Aset / Harta</div>
-                <div id="rekening-total-harta" class="fw-bold">Rp 0</div>
+            <div class="col-12 col-sm-4">
+              <div class="rounded-3 p-2 px-3 d-flex d-sm-block justify-content-between align-items-center" style="background: color-mix(in srgb, var(--white-color) 65%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 16%, transparent);">
+                <div class="small text-secondary"><i class="fas fa-landmark me-1" style="color: var(--yellow-color);"></i>Aset / Harta</div>
+                <div id="rekening-total-harta" class="fw-bold" style="font-variant-numeric: tabular-nums;">Rp 0</div>
               </div>
             </div>
           </div>
@@ -478,9 +510,9 @@ function buildSkeletonHtml() {
         </table>
       </div>
 
-      <div class="card rounded mb-4">
-        <div class="card-body">
-          <div class="date-range input-group">
+      <div class="card rounded-4 overflow-hidden mt-3 mb-4">
+        <div class="card-body p-3 p-sm-4">
+          <div class="date-range input-group mb-3">
             <input class="form-control" id="startDate" type="text" placeholder="Mulai" readonly>
             <span class="input-group-text">s/d</span>
             <input class="form-control" id="endDate" type="text" placeholder="Akhir" readonly>
@@ -573,8 +605,9 @@ export async function mount(container, _params) {
   rootContainer = container;
 
   const range = getDefaultDateRange();
-  currentStartDate = range.start;
-  currentEndDate = range.end;
+  const savedRange = getSessionDateRange(range.start, range.end);
+  currentStartDate = savedRange.start;
+  currentEndDate = savedRange.end;
 
   container.innerHTML = buildSkeletonHtml();
 
@@ -679,21 +712,60 @@ export async function mount(container, _params) {
         {
           data: 'id',
           title: '',
-          render: (id) => `<a href="#/transactions?rekening=${encodeURIComponent(id)}" class="btn btn-sm btn-link" title="Mutasi Rekening"><i class="fas fa-exchange-alt"></i></a>`
+          render: (id) => `<button type="button" class="btn btn-sm btn-link btn-edit-rekening" data-id="${escapeHtml(id)}" title="Edit Rekening" aria-label="Edit Rekening"><i class="fas fa-pen"></i></button>`
         }
       ],
       initComplete() {
         const input = container.querySelector('#FormatTable_wrapper .dt-search input');
         if (input) {
-          input.placeholder = '🔍 Cari Disini...';
+          input.placeholder = 'Cari Disini...';
+          const searchIcon = document.createElement('i');
+          searchIcon.className = 'fas fa-search flex-shrink-0';
+          searchIcon.style.color = 'var(--primary-color)';
+          searchIcon.setAttribute('aria-hidden', 'true');
+          input.parentElement?.prepend(searchIcon);
         }
+
+        const tipeCol = this.api().column(3);
+        const tipeSelect = document.createElement('select');
+        tipeSelect.className = 'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
+        tipeSelect.style.minWidth = '112px';
+        tipeSelect.style.width = 'auto';
+        tipeSelect.style.cursor = 'pointer';
+        tipeSelect.innerHTML = [
+          '<option value="" class="fw-semibold">Nama (Semua)</option>',
+          '<option value="kas" class="fw-semibold">Kas / Normal</option>',
+          '<option value="properti" class="fw-semibold">Properti</option>',
+          '<option value="hutang" class="fw-semibold">Hutang / Piutang</option>'
+        ].join('');
+        tipeSelect.addEventListener('change', function () {
+          currentTipeFilter = this.value;
+          applyRekeningTableFilter();
+        });
+        tipeCol.header().replaceChildren(tipeSelect);
+
+        const jenisCol = this.api().column(5);
+        const jenisSelect = document.createElement('select');
+        jenisSelect.className = 'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
+        jenisSelect.style.minWidth = '112px';
+        jenisSelect.style.width = 'auto';
+        jenisSelect.style.cursor = 'pointer';
+        jenisSelect.innerHTML = [
+          '<option value="" class="fw-semibold">Jenis Uang</option>',
+          ...JENIS_UANG.map((j) => `<option value="${escapeHtml(j)}" class="fw-semibold">${escapeHtml(j)}</option>`)
+        ].join('');
+        jenisSelect.addEventListener('change', function () {
+          currentJenisFilter = this.value;
+          applyRekeningTableFilter();
+        });
+        jenisCol.header().replaceChildren(jenisSelect);
       },
       createdRow(rowEl, rowData) {
         rowEl.setAttribute('data-id', String(rowData.id));
-        rowEl.setAttribute('title', 'Klik 2x untuk melakukan edit');
+        rowEl.setAttribute('title', 'Klik 2x untuk melihat mutasi rekening');
         rowEl.querySelectorAll('td').forEach((td, index) => {
-          const header = this.api().column(index).header();
-          td.setAttribute('data-label', header.textContent);
+          const label = index === 3 ? 'Nama' : index === 5 ? 'Jenis Uang' : this.api().column(index).header().textContent;
+          td.setAttribute('data-label', label);
         });
       }
     });
@@ -720,8 +792,7 @@ export async function mount(container, _params) {
       const row = event.target.closest('tr[data-id]');
       if (!row) return;
       const id = row.getAttribute('data-id');
-      const account = accountsCache.find((a) => String(a.id) === String(id));
-      if (account) openRekeningModal(account);
+      if (id) window.location.hash = `#/transactions?rekening=${encodeURIComponent(id)}`;
     });
   }
 
@@ -782,6 +853,8 @@ export function unmount() {
   destroyChart();
   destroyDatePicker();
   destroyModal();
+  currentTipeFilter = '';
+  currentJenisFilter = '';
   accountsCache = [];
   rootContainer = null;
 }

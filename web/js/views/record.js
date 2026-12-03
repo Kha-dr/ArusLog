@@ -3,7 +3,7 @@ import { escapeHtml, formatID, parseIDNumber, formatDBDate, showAlert, ensureSli
 import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
 import { uploadAttachment } from '../sync/gdrive.js';
-import { setVoiceCallback, consumePendingVoiceData } from '../voice.js';
+import { setVoiceCallback, consumePendingVoiceData } from '../components/voice.js';
 
 export const title = 'Catat Transaksi';
 
@@ -147,11 +147,14 @@ export async function mount(container, params = new URLSearchParams()) {
 
   const editIdRaw = params?.get('id');
   const editId = editIdRaw ? String(editIdRaw).trim() : null;
+  const sellHartaId = !editId && params?.get('sell_harta') ? String(params.get('sell_harta')).trim() : null;
 
-  const [accounts, kelompokRows, existingTx, sharedFile] = await Promise.all([
+  const [accounts, kelompokRows, existingTx, sellHartaTx, sellHartaSoldQty, sharedFile] = await Promise.all([
     rekeningModel.getAll(),
     transaksiModel.getKelompok(),
     editId ? transaksiModel.getById(editId) : Promise.resolve(null),
+    sellHartaId ? transaksiModel.getById(sellHartaId) : Promise.resolve(null),
+    sellHartaId ? transaksiModel.getHartaSoldQty(sellHartaId) : Promise.resolve(0),
     readSharedFileFromCache()
   ]);
 
@@ -160,34 +163,48 @@ export async function mount(container, params = new URLSearchParams()) {
   if (editId && !existingTx) {
     showAlert(`Transaksi #${editId} tidak ditemukan.`, 'warning');
   }
+  if (sellHartaId && (!sellHartaTx || !sellHartaTx.harta || sellHartaTx.jenis_transaksi !== 'Pemasukan')) {
+    showAlert(`Aset harta #${sellHartaId} tidak ditemukan atau tidak valid.`, 'warning');
+  }
 
-  let initialRelatedTx = null;
+  const isEdit = Boolean(existingTx);
+  const isSellHarta = Boolean(!isEdit && sellHartaTx && sellHartaTx.harta && sellHartaTx.jenis_transaksi === 'Pemasukan');
+  const sellHartaSisaQty = isSellHarta ? Math.max(0, (Number(sellHartaTx.kuantitas) || 1) - sellHartaSoldQty) : 0;
+  const sellHartaBookUnitNow = isSellHarta
+    ? (() => {
+        const months = Math.max(0, Math.floor((Date.now() - new Date(sellHartaTx.tanggal).getTime()) / (30.44 * 86400000)));
+        return Math.max(1, (Number(sellHartaTx.nominal) || 0) - (Number(sellHartaTx.penyusutan_bunga) || 0) * months);
+      })()
+    : 0;
+
+  let initialRelatedTx = isSellHarta ? sellHartaTx : null;
   if (existingTx?.relasi_transaksi) {
     initialRelatedTx = await transaksiModel.getById(existingTx.relasi_transaksi);
     if (signal.aborted) return;
   }
 
-  const isEdit = Boolean(existingTx);
-  const activeAccounts = accounts.filter((a) => a.aktif || (existingTx && (String(a.id) === String(existingTx.rekening_sumber) || String(a.id) === String(existingTx.rekening_masuk))));
+  const activeAccounts = accounts.filter((a) => a.aktif || (existingTx && (String(a.id) === String(existingTx.rekening_sumber) || String(a.id) === String(existingTx.rekening_masuk))) || (isSellHarta && String(a.id) === String(sellHartaTx.rekening_masuk)));
   const hartaAccounts = activeAccounts.filter((a) => a.harta);
   const accountMap = new Map(accounts.map((a) => [String(a.id), a]));
   const kelompokNames = [...new Set(kelompokRows.map((k) => k.kelompok).filter(Boolean))];
 
-  const defaultJenis = existingTx?.jenis_transaksi && JENIS_TRANSAKSI.includes(existingTx.jenis_transaksi)
-    ? existingTx.jenis_transaksi
-    : (params?.get('jenis_transaksi') && JENIS_TRANSAKSI.includes(params.get('jenis_transaksi'))
-      ? params.get('jenis_transaksi')
-      : JENIS_TRANSAKSI[0]);
+  const defaultJenis = isSellHarta
+    ? 'Pemasukan'
+    : existingTx?.jenis_transaksi && JENIS_TRANSAKSI.includes(existingTx.jenis_transaksi)
+      ? existingTx.jenis_transaksi
+      : (params?.get('jenis_transaksi') && JENIS_TRANSAKSI.includes(params.get('jenis_transaksi'))
+        ? params.get('jenis_transaksi')
+        : JENIS_TRANSAKSI[0]);
 
   const defaultTanggal = existingTx?.tanggal || formatDBDate(new Date());
-  const rawNominalPrefill = existingTx?.nominal ?? params?.get('nominal');
+  const rawNominalPrefill = isSellHarta ? sellHartaBookUnitNow : (existingTx?.nominal ?? params?.get('nominal'));
   const defaultNominal = rawNominalPrefill !== undefined && rawNominalPrefill !== null && rawNominalPrefill !== ''
     ? formatID(String(rawNominalPrefill).replace('.', ','))
     : '';
   const defaultNominalAsing = existingTx?.nominal_asing !== undefined && existingTx?.nominal_asing !== null && Number(existingTx.nominal_asing) !== 0
     ? formatID(String(existingTx.nominal_asing).replace('.', ','))
     : '';
-  const defaultKuantitas = existingTx?.kuantitas ?? 1;
+  const defaultKuantitas = isSellHarta ? (sellHartaSisaQty || 1) : (existingTx?.kuantitas ?? 1);
   const defaultPenyusutan = existingTx?.penyusutan_bunga !== undefined && existingTx?.penyusutan_bunga !== null
     ? formatID(String(existingTx.penyusutan_bunga).replace('.', ','))
     : '';
@@ -200,10 +217,10 @@ export async function mount(container, params = new URLSearchParams()) {
 
   container.innerHTML = `
     <div class="container py-2">
-      ${isEdit ? `
+      ${isEdit || isSellHarta ? `
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
-            <i class="fas fa-pen-to-square me-1"></i>Edit Transaksi #${escapeHtml(String(existingTx.id).padStart(4, '0'))}
+            <i class="fas ${isSellHarta ? 'fa-hand-holding-dollar' : 'fa-pen-to-square'} me-1"></i>${isSellHarta ? `Jual Aset Harta #${escapeHtml(String(sellHartaTx.id).padStart(4, '0'))} (Sisa ${sellHartaSisaQty} Qty)` : `Edit Transaksi #${escapeHtml(String(existingTx.id).padStart(4, '0'))}`}
           </span>
           <a href="#/transactions" class="btn btn-sm btn-outline-secondary rounded-pill">
             <i class="fas fa-arrow-left me-1"></i>Kembali
@@ -219,13 +236,34 @@ export async function mount(container, params = new URLSearchParams()) {
               ${JENIS_TRANSAKSI.map((x) => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('')}
             </select>
           </div>
-          <div class="form-group">
+          <div class="form-group position-relative">
             <label>Barang / Judul</label>
-            <input type="text" class="form-control" placeholder="Barang / Judul" name="barang" required value="${escapeHtml(existingTx?.barang || params?.get('barang') || '')}">
+            <input type="text" class="form-control" placeholder="Barang / Judul" name="barang" autocomplete="off" required value="${escapeHtml(isSellHarta ? (sellHartaTx.barang || '') : (existingTx?.barang || params?.get('barang') || ''))}">
+            <div id="barang-suggest-list" class="list-group shadow position-absolute start-0 end-0 d-none" style="z-index: 1040; top: 100%; max-height: 260px; overflow-y: auto; border-radius: 0.95rem;"></div>
           </div>
-          <div class="p-3 mb-4 border-bottom border-top border-2 border-primary form-check form-switch d-flex justify-content-between ps-0" style="font-size: .75em;font-weight: 600;">
-            <label class="form-check-label text-primary w-100" for="harta">Nilai Harta</label>
-            <input class="form-check-input hide-group" type="checkbox" id="harta" name="harta" ${existingTx?.harta ? 'checked' : ''} disabled="true">
+          <div class="row g-2">
+            <div class="col-8">
+              <div class="form-group">
+                <label>Nominal</label>
+                <div class="input-group">
+                  <span class="input-group-text">Rp.</span>
+                  <input type="text" class="form-control input-text-lg" placeholder="Nominal" name="nominal" inputmode="numeric" id="nominal" required value="${escapeHtml(defaultNominal)}">
+                </div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="form-group">
+                <label>Kuantitas</label>
+                <input type="number" step="any" class="form-control input-text-lg" placeholder="Kuantitas" name="kuantitas" inputmode="numeric" id="kuantitas" min="0.0001" value="${escapeHtml(defaultKuantitas)}" required>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Nominal Asing</label>
+            <div class="input-group">
+              <input type="text" class="form-control input-text-lg hide-group" placeholder="Nominal Asing" name="nominal_asing" inputmode="numeric" id="nominal_asing" disabled="true" value="${escapeHtml(defaultNominalAsing)}">
+              <span class="input-group-text" id="nominalasing">Rp.</span>
+            </div>
           </div>
           <div class="form-group center-input">
             <label>Rekening Sumber</label>
@@ -246,79 +284,27 @@ export async function mount(container, params = new URLSearchParams()) {
             </div>
           </div>
           <div class="form-group">
-            <label>Nominal</label>
-            <div class="input-group">
-              <span class="input-group-text">Rp.</span>
-              <input type="text" class="form-control input-text-lg" placeholder="Nominal" name="nominal" inputmode="numeric" id="nominal" required value="${escapeHtml(defaultNominal)}">
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Nominal Asing</label>
-            <div class="input-group">
-              <input type="text" class="form-control input-text-lg hide-group" placeholder="Nominal Asing" name="nominal_asing" inputmode="numeric" id="nominal_asing" disabled="true" value="${escapeHtml(defaultNominalAsing)}">
-              <span class="input-group-text" id="nominalasing">Rp.</span>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Penyusutan / Bunga</label>
-            <div class="input-group">
-              <span class="input-group-text">Rp.</span>
-              <input type="text" class="form-control input-text-lg hide-group" placeholder="Penyusutan / Bunga" name="penyusutan_bunga" inputmode="numeric" id="penyusutan_bunga" disabled="true" value="${escapeHtml(defaultPenyusutan)}">
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Kuantitas</label>
-            <input type="number" step="any" class="form-control input-text-lg" placeholder="Kuantitas" name="kuantitas" inputmode="numeric" id="kuantitas" min="0.0001" value="${escapeHtml(defaultKuantitas)}" required>
-          </div>
-          <div class="form-group">
-            <label>Total Transaksi</label>
-            <div class="input-group">
-              <span class="input-group-text">Rp.</span>
-              <input type="text" class="form-control input-text-lg" name="total" placeholder="Total Transaksi" inputmode="numeric" id="total" readonly>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Total Transaksi Asing</label>
-            <div class="input-group">
-              <input type="text" class="form-control input-text-lg hide-group" name="total_asing" placeholder="Total Transaksi" inputmode="numeric" id="total_asing" readonly disabled="true">
-              <span class="input-group-text" id="totalasing">Rp.</span>
-            </div>
-          </div>
-          <div class="p-3 mb-4 border-bottom border-top border-2 border-primary form-check form-switch d-flex justify-content-between ps-0" style="font-size: .75em;font-weight: 600;">
-            <label class="form-check-label text-primary w-100" for="rutin">Rutin / Non Rutin</label>
-            <input class="form-check-input" type="checkbox" id="rutin" name="rutin" ${existingTx?.rutin ? 'checked' : ''}>
-          </div>
-          <div class="form-group">
             <label>Kelompok Transaksi</label>
             <select class="form-control" id="kelompok" placeholder="Kelompok Transaksi" name="kelompok">
               <option class="hide" value="" data-placeholder="true" readonly="true">Kelompok Transaksi</option>
               ${kelompokNames.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('')}
             </select>
           </div>
-          ${!isEdit ? `
-            <div id="pair-harta-box" class="border border-primary-subtle rounded-3 p-3 mb-3 d-none">
-              <div class="form-check form-switch d-flex justify-content-between align-items-center ps-0 mb-0" style="font-size: .82em; font-weight: 600;">
-                <label class="form-check-label text-primary w-100" for="pair_harta">
-                  <i class="fas fa-coins me-1"></i>Catat juga sebagai Aset Harta
-                </label>
-                <input class="form-check-input" type="checkbox" id="pair_harta">
-              </div>
-              <div id="pair-harta-fields" class="mt-2 pt-2 border-top d-none">
-                <div class="mb-2">
-                  <label class="small text-secondary mb-1" for="pair_harta_rekening">Rekening Aset Harta</label>
-                  <select id="pair_harta_rekening" class="form-select form-select-sm">
-                    ${hartaAccounts.map((a, idx) => `<option value="${escapeHtml(a.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(a.nama)}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="small text-secondary mb-1" for="pair_harta_months">Masa Penyusutan (bulan, 0 = tanpa penyusutan)</label>
-                  <div class="d-flex align-items-center gap-2">
-                    <input type="number" id="pair_harta_months" class="form-control form-control-sm" min="0" value="48" style="max-width: 110px;">
-                    <small id="pair_harta_preview" class="text-muted"></small>
-                  </div>
-                </div>
-              </div>
+          <div class="form-group">
+            <label>Total Transaksi</label>
+            <div class="input-group">
+              <span class="input-group-text">Rp.</span>
+              <input type="text" class="form-control input-text-lg" name="total" placeholder="Total Transaksi" inputmode="numeric" id="total" tabindex="-1" readonly>
             </div>
+          </div>
+          <div class="form-group">
+            <label>Total Transaksi Asing</label>
+            <div class="input-group">
+              <input type="text" class="form-control input-text-lg hide-group" name="total_asing" placeholder="Total Transaksi" inputmode="numeric" id="total_asing" tabindex="-1" readonly disabled="true">
+              <span class="input-group-text" id="totalasing">Rp.</span>
+            </div>
+          </div>
+          ${!isEdit ? `
             <div id="pair-hutang-box" class="border border-primary-subtle rounded-3 p-3 mb-3 d-none">
               <div class="small text-secondary mb-2">
                 <i class="fas fa-info-circle text-primary me-1"></i>Bayar tagihan CC / pokok cicilan pakai Pindah Buku agar tidak double-counting.
@@ -335,6 +321,22 @@ export async function mount(container, params = new URLSearchParams()) {
           <div class="form-group">
             <label>Tanggal Transaksi</label>
             <input type="date" id="tanggal" placeholder="Tanggal Transaksi" name="tanggal" class="form-control input-text-lg date-format" required value="${escapeHtml(defaultTanggal)}">
+          </div>
+          <div class="p-3 mb-4 border-bottom border-top border-2 border-primary form-check form-switch d-flex justify-content-between ps-0" style="font-size: .75em;font-weight: 600;">
+            <label class="form-check-label text-primary w-100" for="harta">Nilai Harta</label>
+            <input class="form-check-input hide-group" type="checkbox" id="harta" name="harta" ${existingTx?.harta ? 'checked' : ''} disabled="true">
+          </div>
+          <div class="form-group">
+            <label id="penyusutan_label">Penyusutan / Bunga</label>
+            <div class="input-group">
+              <span class="input-group-text" id="penyusutan_prefix">Rp.</span>
+              <input type="text" class="form-control input-text-lg hide-group" placeholder="Penyusutan / Bunga" name="penyusutan_bunga" inputmode="numeric" id="penyusutan_bunga" disabled="true" value="${escapeHtml(defaultPenyusutan)}">
+              <span class="info" id="penyusutan_preview"></span>
+            </div>
+          </div>
+          <div class="p-3 mb-4 border-bottom border-top border-2 border-primary form-check form-switch d-flex justify-content-between ps-0" style="font-size: .75em;font-weight: 600;">
+            <label class="form-check-label text-primary w-100" for="rutin">Rutin / Non Rutin</label>
+            <input class="form-check-input" type="checkbox" id="rutin" name="rutin" ${existingTx?.rutin ? 'checked' : ''}>
           </div>
           <div class="form-group">
             <label>Koneksikan Transaksi</label>
@@ -369,38 +371,29 @@ export async function mount(container, params = new URLSearchParams()) {
   const infoEl = container.querySelector('#record-attachment-info');
   const canvas = container.querySelector('#preview-canvas');
   const ctx = canvas?.getContext('2d');
-  const pairHartaBox = container.querySelector('#pair-harta-box');
-  const pairHartaCheckbox = container.querySelector('#pair_harta');
-  const pairHartaFields = container.querySelector('#pair-harta-fields');
-  const pairHartaRekEl = container.querySelector('#pair_harta_rekening');
-  const pairHartaMonthsEl = container.querySelector('#pair_harta_months');
-  const pairHartaPreviewEl = container.querySelector('#pair_harta_preview');
+  const penyusutanLabelEl = container.querySelector('#penyusutan_label');
+  const penyusutanPrefixEl = container.querySelector('#penyusutan_prefix');
+  const penyusutanPreviewEl = container.querySelector('#penyusutan_preview');
   const pairHutangBox = container.querySelector('#pair-hutang-box');
   const pairHutangBungaEl = container.querySelector('#pair_hutang_bunga');
 
   function updatePairedControls() {
-    if (pairHartaBox) {
-      const showHartaPair =
-        !isEdit &&
-        FORM.jenis_transaksi.value === 'Pengeluaran' &&
-        !FORM.harta.checked &&
-        hartaAccounts.length > 0;
-      pairHartaBox.classList.toggle('d-none', !showHartaPair);
-      if (!showHartaPair) {
-        if (pairHartaCheckbox) pairHartaCheckbox.checked = false;
-        pairHartaFields?.classList.add('d-none');
-      } else {
-        const checked = Boolean(pairHartaCheckbox?.checked);
-        pairHartaFields?.classList.toggle('d-none', !checked);
-        if (checked && pairHartaPreviewEl) {
-          const nominalVal = parseIDNumber(FORM.nominal.value);
-          const months = Number.parseInt(pairHartaMonthsEl?.value || '0', 10);
-          if (months > 0 && Number.isFinite(nominalVal) && nominalVal > 0) {
-            pairHartaPreviewEl.textContent = `Rp ${Math.round(nominalVal / months).toLocaleString('id-ID')}/bln`;
-          } else {
-            pairHartaPreviewEl.textContent = 'Tanpa penyusutan';
-          }
+    if (penyusutanPreviewEl) {
+      const isHartaPengeluaran = !isEdit && FORM.jenis_transaksi.value === 'Pengeluaran' && FORM.harta.checked;
+      if (isHartaPengeluaran) {
+        if (penyusutanLabelEl) penyusutanLabelEl.textContent = 'Masa Penyusutan (bulan, 0 = tanpa penyusutan)';
+        if (penyusutanPrefixEl) penyusutanPrefixEl.textContent = 'Bln';
+        const nominalVal = parseIDNumber(FORM.nominal.value);
+        const months = Number.parseInt(parseIDNumber(FORM.penyusutan_bunga.value), 10);
+        if (months > 0 && Number.isFinite(nominalVal) && nominalVal > 0) {
+          penyusutanPreviewEl.textContent = `Rp ${Math.round(nominalVal / months).toLocaleString('id-ID')}/bln`;
+        } else {
+          penyusutanPreviewEl.textContent = 'Tanpa penyusutan';
         }
+      } else {
+        if (penyusutanLabelEl) penyusutanLabelEl.textContent = 'Penyusutan / Bunga';
+        if (penyusutanPrefixEl) penyusutanPrefixEl.textContent = 'Rp.';
+        penyusutanPreviewEl.textContent = '';
       }
     }
 
@@ -693,23 +686,31 @@ export async function mount(container, params = new URLSearchParams()) {
 
   FORM.harta.State = FORM.harta.checked;
   FORM.harta.switchState = (state = !FORM.harta.State, preserveSelection = false) => {
-    if (state === FORM.harta.State) return;
-    FORM.relasi_transaksi.required = state;
+    const jenis = FORM.jenis_transaksi.value || defaultJenis;
+    const isHartaPengeluaran = state && jenis === 'Pengeluaran';
+    if (state === FORM.harta.State && !preserveSelection) return;
+    FORM.relasi_transaksi.required = false;
     FORM.switchStateInput(FORM.penyusutan_bunga, state);
-
-    const list = state ? activeAccounts.filter((r) => r.harta) : activeAccounts;
-    const prevSumber = preserveSelection ? FORM.rekening_sumber.value : '';
-    const prevMasuk = preserveSelection ? FORM.rekening_masuk.value : '';
-
-    if (FORM.rekening_sumber.SlimSelect && FORM.rekening_masuk.SlimSelect) {
-      FORM.rekening_sumber.SlimSelect.setData(buildRekeningData(list, 'Rekening Sumber'));
-      FORM.rekening_masuk.SlimSelect.setData(buildRekeningData(list, 'Rekening Masuk'));
-      setSelectValue(FORM.rekening_sumber, list.some((a) => String(a.id) === String(prevSumber)) ? prevSumber : '');
-      setSelectValue(FORM.rekening_masuk, list.some((a) => String(a.id) === String(prevMasuk)) ? prevMasuk : '');
+    if (isHartaPengeluaran && !isEdit && !FORM.penyusutan_bunga.value) {
+      FORM.penyusutan_bunga.value = '48';
     }
 
-    FORM.rekening_sumber.rekening = accountMap.get(String(FORM.rekening_sumber.value)) || null;
+    const masukList = isHartaPengeluaran ? activeAccounts.filter((r) => r.harta) : activeAccounts;
+    const prevMasuk = preserveSelection ? FORM.rekening_masuk.value : '';
+
+    if (FORM.rekening_masuk.SlimSelect) {
+      const masukPlaceholder = isHartaPengeluaran ? 'Rekening Aset Harta' : 'Rekening Masuk';
+      FORM.rekening_masuk.SlimSelect.setData(buildRekeningData(masukList, masukPlaceholder));
+      const matched = masukList.some((a) => String(a.id) === String(prevMasuk));
+      const fallbackId = isHartaPengeluaran && !matched && masukList.length > 0 ? String(masukList[0].id) : '';
+      setSelectValue(FORM.rekening_masuk, matched ? prevMasuk : fallbackId);
+    }
+
     FORM.rekening_masuk.rekening = accountMap.get(String(FORM.rekening_masuk.value)) || null;
+    FORM.switchStateInput(
+      FORM.rekening_masuk,
+      jenis === 'Pemasukan' || jenis === 'Pindah Buku' || isHartaPengeluaran
+    );
     FORM.harta.State = state;
     updateAsingVisibility();
     hitung();
@@ -726,44 +727,45 @@ export async function mount(container, params = new URLSearchParams()) {
   function formState(e) {
     const jenis_transaksi = e?.target?.value ?? FORM.jenis_transaksi.value ?? defaultJenis;
     const state = JENIS_TRANSAKSI.map((v) => v === jenis_transaksi);
+    const showHartaToggle = !isSellHarta && state[0] && (hartaAccounts.length > 0 || (isEdit && Boolean(existingTx?.harta)));
 
-    FORM.switchStateInput(FORM.harta, state[0] || state[1]);
-    FORM.harta.switchState((state[0] || state[1]) && FORM.harta.checked, true);
-    FORM.rutin.switchState((state[0] || state[1]) && FORM.rutin.checked);
+    FORM.switchStateInput(FORM.harta, showHartaToggle);
+    if (!showHartaToggle) {
+      FORM.harta.checked = false;
+    }
+    FORM.harta.switchState(showHartaToggle && FORM.harta.checked, true);
+    FORM.rutin.switchState(!isSellHarta && (state[0] || state[1]) && FORM.rutin.checked);
 
-    if (!(state[0] || state[2])) {
+    if (!(state[0] || state[2] || isSellHarta)) {
       FORM.rekening_sumber.rekening = null;
       setSelectValue(FORM.rekening_sumber, '');
     }
-    FORM.switchStateInput(FORM.rekening_sumber, state[0] || state[2]);
+    FORM.switchStateInput(FORM.rekening_sumber, state[0] || state[2] || isSellHarta);
 
-    if (!(state[1] || state[2])) {
+    const needsMasukField = state[1] || state[2] || (state[0] && FORM.harta.checked);
+    if (!needsMasukField) {
       FORM.rekening_masuk.rekening = null;
       setSelectValue(FORM.rekening_masuk, '');
     }
-    FORM.switchStateInput(FORM.rekening_masuk, state[1] || state[2]);
+    FORM.switchStateInput(FORM.rekening_masuk, needsMasukField);
 
     updateAsingVisibility();
     hitung();
     updatePairedControls();
   }
 
-  // Responsive layout switching
-  const formBreakpoint = window.matchMedia('(min-width: 768px)');
+  // Responsive layout switching (keeps sequential Tab order in #main-group)
+  const formBreakpoint = window.matchMedia('(min-width: 992px)');
+  const summaryGroup = container.querySelector('#summary-group');
+  const qtyRow = FORM.kuantitas.closest('.row');
   const moveSummary = () => {
     if (!FORM.isConnected) return;
     if (formBreakpoint.matches) {
-      FORM.tanggal.closest('.form-group').insertAdjacentElement('afterend', FORM.total_asing.closest('.form-group'));
-      FORM.tanggal.closest('.form-group').insertAdjacentElement('afterend', FORM.total.closest('.form-group'));
-      FORM.tanggal.closest('.form-group').insertAdjacentElement('afterend', FORM.rekening_masuk.closest('.form-group'));
-      FORM.tanggal.closest('.form-group').insertAdjacentElement('afterend', FORM.rekening_sumber.closest('.form-group'));
-      FORM.tanggal.closest('.form-group').insertAdjacentElement('afterend', FORM.harta.closest('div'));
-    } else {
-      FORM.barang.closest('.form-group').insertAdjacentElement('afterend', FORM.harta.closest('div'));
-      FORM.harta.closest('div').insertAdjacentElement('afterend', FORM.rekening_sumber.closest('.form-group'));
-      FORM.rekening_sumber.closest('.form-group').insertAdjacentElement('afterend', FORM.rekening_masuk.closest('.form-group'));
-      FORM.kuantitas.closest('.form-group').insertAdjacentElement('afterend', FORM.total.closest('.form-group'));
-      FORM.total.closest('.form-group').insertAdjacentElement('afterend', FORM.total_asing.closest('.form-group'));
+      summaryGroup?.prepend(FORM.total_asing.closest('.form-group'));
+      summaryGroup?.prepend(FORM.total.closest('.form-group'));
+    } else if (qtyRow) {
+      qtyRow.insertAdjacentElement('afterend', FORM.total_asing.closest('.form-group'));
+      qtyRow.insertAdjacentElement('afterend', FORM.total.closest('.form-group'));
     }
   };
   formBreakpoint.addEventListener('change', moveSummary);
@@ -890,12 +892,154 @@ export async function mount(container, params = new URLSearchParams()) {
     }, { signal });
   });
 
-  pairHartaCheckbox?.addEventListener('change', updatePairedControls, { signal });
-  pairHartaMonthsEl?.addEventListener('input', updatePairedControls, { signal });
   pairHutangBungaEl?.addEventListener('input', () => {
     const formatted = formatID(pairHutangBungaEl.value);
     if (pairHutangBungaEl.value !== formatted) pairHutangBungaEl.value = formatted;
   }, { signal });
+
+  // Barang / Judul typeahead autocomplete + quick prefill
+  const suggestListEl = container.querySelector('#barang-suggest-list');
+  let suggestItems = [];
+  let suggestIdx = -1;
+  let suggestTimer = null;
+
+  const hideSuggest = () => {
+    if (suggestListEl) {
+      suggestListEl.classList.add('d-none');
+      suggestListEl.innerHTML = '';
+    }
+    suggestItems = [];
+    suggestIdx = -1;
+  };
+
+  const applySuggestItem = (tx) => {
+    if (!tx) return;
+    FORM.barang.value = tx.barang || '';
+    if (tx.jenis_transaksi && JENIS_TRANSAKSI.includes(tx.jenis_transaksi)) {
+      setSelectValue(FORM.jenis_transaksi, tx.jenis_transaksi);
+      formState({ target: { value: tx.jenis_transaksi } });
+    }
+    if (tx.nominal) {
+      FORM.nominal.value = formatID(String(tx.nominal).replace('.', ','));
+    }
+    if (tx.kuantitas) {
+      FORM.kuantitas.value = String(tx.kuantitas);
+    }
+    if (tx.rekening_sumber && accountMap.has(String(tx.rekening_sumber))) {
+      setSelectValue(FORM.rekening_sumber, tx.rekening_sumber);
+      FORM.rekening_sumber.rekening = accountMap.get(String(tx.rekening_sumber)) || null;
+    }
+    if (tx.rekening_masuk && accountMap.has(String(tx.rekening_masuk))) {
+      setSelectValue(FORM.rekening_masuk, tx.rekening_masuk);
+      FORM.rekening_masuk.rekening = accountMap.get(String(tx.rekening_masuk)) || null;
+    }
+    if (tx.kelompok) {
+      if (FORM.kelompok.SlimSelect) {
+        const opts = FORM.kelompok.SlimSelect.getData();
+        if (!opts.some((o) => o.value === tx.kelompok)) {
+          FORM.kelompok.SlimSelect.setData([...opts, { text: tx.kelompok, value: tx.kelompok }]);
+        }
+      }
+      setSelectValue(FORM.kelompok, tx.kelompok);
+    }
+    FORM.rutin.checked = Boolean(tx.rutin);
+    FORM.rutin.switchState(Boolean(tx.rutin));
+    updateAsingVisibility();
+    hitung();
+    updatePairedControls();
+    hideSuggest();
+    FORM.nominal?.focus();
+  };
+
+  const renderSuggestList = () => {
+    if (!suggestListEl) return;
+    if (suggestItems.length === 0) {
+      hideSuggest();
+      return;
+    }
+    suggestListEl.innerHTML = suggestItems.map((d, i) => {
+      const rekText = [
+        d.nama_rekening_sumber ? `-${d.nama_rekening_sumber}` : '',
+        d.nama_rekening_masuk ? `+${d.nama_rekening_masuk}` : ''
+      ].filter(Boolean).join(' ');
+      return `
+        <button type="button" class="list-group-item list-group-item-action py-2 px-3${i === suggestIdx ? ' active' : ''}" data-suggest-idx="${i}">
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <strong class="text-truncate">${escapeHtml(d.barang || '')}</strong>
+            <span class="small fw-semibold flex-shrink-0">Rp ${escapeHtml(Number(d.nominal || 0).toLocaleString('id-ID'))}</span>
+          </div>
+          <div class="d-flex justify-content-between small opacity-75">
+            <span class="text-truncate">${escapeHtml(rekText || d.jenis_transaksi || '')}</span>
+            <span class="text-truncate">${escapeHtml(d.kelompok || '')}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+    suggestListEl.classList.remove('d-none');
+  };
+
+  if (!isEdit && !isSellHarta && FORM.barang && suggestListEl) {
+    FORM.barang.addEventListener('input', () => {
+      clearTimeout(suggestTimer);
+      const q = FORM.barang.value.trim();
+      if (q.length < 2) {
+        hideSuggest();
+        return;
+      }
+      suggestTimer = setTimeout(async () => {
+        try {
+          const rows = await transaksiModel.filter({ search: q, limit: 8 });
+          if (signal.aborted) return;
+          suggestItems = (rows || []).filter((r) => !r.harta);
+          suggestIdx = -1;
+          renderSuggestList();
+        } catch {
+          hideSuggest();
+        }
+      }, 240);
+    }, { signal });
+
+    FORM.barang.addEventListener('keydown', (e) => {
+      if (suggestListEl.classList.contains('d-none') || suggestItems.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        suggestIdx = (suggestIdx + 1) % suggestItems.length;
+        renderSuggestList();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        suggestIdx = (suggestIdx - 1 + suggestItems.length) % suggestItems.length;
+        renderSuggestList();
+      } else if (e.key === 'Enter' && suggestIdx >= 0) {
+        e.preventDefault();
+        applySuggestItem(suggestItems[suggestIdx]);
+      } else if (e.key === 'Escape') {
+        hideSuggest();
+      }
+    }, { signal });
+
+    suggestListEl.addEventListener('mousedown', (e) => {
+      const btn = e.target.closest('[data-suggest-idx]');
+      if (!btn) return;
+      e.preventDefault();
+      const item = suggestItems[Number(btn.dataset.suggestIdx)];
+      applySuggestItem(item);
+    }, { signal });
+
+    FORM.barang.addEventListener('blur', () => {
+      setTimeout(hideSuggest, 120);
+    }, { signal });
+  }
+
+  FORM.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      FORM.requestSubmit();
+    }
+  }, { signal });
+
+  if (!isEdit && !isSellHarta) {
+    requestAnimationFrame(() => FORM.barang?.focus());
+  }
 
   // Apply initial state / Edit values / URL prefills
   setSelectValue(FORM.jenis_transaksi, defaultJenis);
@@ -931,6 +1075,27 @@ export async function mount(container, params = new URLSearchParams()) {
   }
   if (initialRelatedTx) {
     setSelectValue(FORM.relasi_transaksi, initialRelatedTx.id);
+  }
+  if (isSellHarta) {
+    if (FORM.rekening_masuk.SlimSelect) {
+      const cashAccounts = activeAccounts.filter((r) => !r.harta);
+      FORM.rekening_masuk.SlimSelect.setData(buildRekeningData(cashAccounts, 'Rekening Masuk (Kas)'));
+    }
+    setSelectValue(FORM.rekening_sumber, sellHartaTx.rekening_masuk);
+    FORM.rekening_sumber.rekening = accountMap.get(String(sellHartaTx.rekening_masuk)) || null;
+    if (sellHartaTx.kelompok) {
+      if (FORM.kelompok.SlimSelect) {
+        const existingOpts = FORM.kelompok.SlimSelect.getData();
+        if (!existingOpts.some((o) => o.value === sellHartaTx.kelompok)) {
+          FORM.kelompok.SlimSelect.setData([...existingOpts, { text: sellHartaTx.kelompok, value: sellHartaTx.kelompok }]);
+        }
+      }
+      setSelectValue(FORM.kelompok, sellHartaTx.kelompok);
+    }
+    FORM.jenis_transaksi.SlimSelect?.disable?.();
+    FORM.rekening_sumber.SlimSelect?.disable?.();
+    FORM.relasi_transaksi.SlimSelect?.disable?.();
+    if (sellHartaSisaQty > 0) FORM.kuantitas.max = String(sellHartaSisaQty);
   }
   updateAsingVisibility();
   hitung();
@@ -1018,8 +1183,9 @@ export async function mount(container, params = new URLSearchParams()) {
     const relasi_transaksi = relasiRaw ? Number.parseInt(relasiRaw, 10) : null;
     const keterangan = FORM.keterangan.value.trim() || null;
 
-    const needsSumber = jenis_transaksi === 'Pengeluaran' || jenis_transaksi === 'Pindah Buku';
-    const needsMasuk = jenis_transaksi === 'Pemasukan' || jenis_transaksi === 'Pindah Buku';
+    const isHartaPair = !isEdit && !isSellHarta && jenis_transaksi === 'Pengeluaran' && harta;
+    const needsSumber = jenis_transaksi === 'Pengeluaran' || jenis_transaksi === 'Pindah Buku' || isSellHarta;
+    const needsMasuk = jenis_transaksi === 'Pemasukan' || jenis_transaksi === 'Pindah Buku' || isHartaPair;
     const rekening_sumber = needsSumber && FORM.rekening_sumber.value
       ? Number.parseInt(FORM.rekening_sumber.value, 10)
       : null;
@@ -1038,16 +1204,19 @@ export async function mount(container, params = new URLSearchParams()) {
       return;
     }
     if (needsMasuk && !rekening_masuk) {
-      showAlert('Pilih Rekening Masuk.', 'warning');
+      showAlert(isHartaPair ? 'Pilih Rekening Aset Harta.' : 'Pilih Rekening Masuk.', 'warning');
       return;
     }
     if (rutin && !kelompok) {
       showAlert('Kelompok transaksi wajib diisi untuk transaksi rutin.', 'warning');
       return;
     }
-    if (harta && !relasi_transaksi) {
-      showAlert('Koneksikan Transaksi (relasi) wajib diisi untuk Nilai Harta.', 'warning');
-      return;
+    if (isHartaPair) {
+      const mAcc = accountMap.get(String(rekening_masuk));
+      if (!mAcc?.harta) {
+        showAlert('Rekening Masuk harus bertipe Aset Harta.', 'warning');
+        return;
+      }
     }
     if (jenis_transaksi === 'Pindah Buku') {
       const sAcc = accountMap.get(String(rekening_sumber));
@@ -1065,23 +1234,27 @@ export async function mount(container, params = new URLSearchParams()) {
         return;
       }
     }
+    if (isSellHarta) {
+      if (sellHartaSisaQty <= 0) {
+        showAlert('Stok aset harta ini sudah habis (0 Qty).', 'warning');
+        return;
+      }
+      if (kuantitas > sellHartaSisaQty) {
+        showAlert(`Kuantitas jual melebihi sisa aset (${sellHartaSisaQty} Qty).`, 'warning');
+        return;
+      }
+      const mAcc = accountMap.get(String(rekening_masuk));
+      if (mAcc?.harta) {
+        showAlert('Pilih rekening kas/bank (non-harta) untuk Rekening Masuk.', 'warning');
+        return;
+      }
+    }
     if (!Number.isFinite(nominal) || nominal <= 0) {
       showAlert('Nominal harus lebih besar dari 0.', 'warning');
       return;
     }
 
-    const usePairHarta =
-      !isEdit &&
-      Boolean(pairHartaCheckbox?.checked) &&
-      pairHartaBox &&
-      !pairHartaBox.classList.contains('d-none');
-    const pairHartaRekId = usePairHarta && pairHartaRekEl?.value
-      ? Number.parseInt(pairHartaRekEl.value, 10)
-      : null;
-    if (usePairHarta && !pairHartaRekId) {
-      showAlert('Pilih Rekening Aset Harta.', 'warning');
-      return;
-    }
+    const usePairHarta = isHartaPair && Boolean(rekening_masuk);
 
     const usePairHutangBunga =
       !isEdit &&
@@ -1136,11 +1309,53 @@ export async function mount(container, params = new URLSearchParams()) {
         const pad = (n) => String(n).padStart(2, '0');
         const created_at = `${formatDBDate(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
-        if (usePairHarta) {
-          const months = Number.parseInt(pairHartaMonthsEl?.value || '0', 10);
+        if (isSellHarta) {
+          await transaksiModel.insertBatch([
+            {
+              jenis_transaksi: 'Pengeluaran',
+              harta: true,
+              rutin: false,
+              barang: sellHartaTx.barang || barang,
+              kelompok,
+              rekening_sumber: sellHartaTx.rekening_masuk,
+              rekening_masuk: null,
+              nominal: sellHartaBookUnitNow,
+              nominal_asing: 0,
+              kuantitas,
+              penyusutan_bunga: 0,
+              tanggal,
+              relasi_transaksi: sellHartaTx.id,
+              attachment: null,
+              keterangan: keterangan || `Penjualan aset #${sellHartaTx.id}`,
+              review: null,
+              created_at
+            },
+            {
+              jenis_transaksi: 'Pemasukan',
+              harta: false,
+              rutin: false,
+              barang,
+              kelompok,
+              rekening_sumber: null,
+              rekening_masuk,
+              nominal,
+              nominal_asing,
+              kuantitas,
+              penyusutan_bunga: 0,
+              tanggal,
+              relasi_transaksi: '#1',
+              attachment,
+              keterangan,
+              review: null,
+              created_at
+            }
+          ]);
+          showAlert('Penjualan aset harta berhasil dicatat.', 'success');
+        } else if (usePairHarta) {
+          const months = Number.parseInt(parseIDNumber(FORM.penyusutan_bunga.value), 10) || 0;
           const monthlyDepr = months > 0 ? Math.round(nominal / months) : 0;
           await transaksiModel.insertBatch([
-            { ...payload, harta: false, penyusutan_bunga: 0, created_at },
+            { ...payload, rekening_masuk: null, harta: false, penyusutan_bunga: 0, created_at },
             {
               jenis_transaksi: 'Pemasukan',
               harta: true,
@@ -1148,7 +1363,7 @@ export async function mount(container, params = new URLSearchParams()) {
               barang,
               kelompok,
               rekening_sumber: null,
-              rekening_masuk: pairHartaRekId,
+              rekening_masuk,
               nominal,
               nominal_asing,
               kuantitas,

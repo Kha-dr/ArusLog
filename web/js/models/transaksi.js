@@ -173,6 +173,21 @@ export async function getRelatedFamily(id) {
 }
 
 /**
+ * Get total quantity already written off / sold for a harta Pemasukan transaction.
+ * @param {number|string} txId
+ * @returns {Promise<number>}
+ */
+export async function getHartaSoldQty(txId) {
+  const row = await db.queryOne(
+    `SELECT IFNULL(SUM(kuantitas), 0) AS sold_qty
+     FROM ${TABLE}
+     WHERE harta = 1 AND jenis_transaksi = 'Pengeluaran' AND relasi_transaksi = ?`,
+    [Number(txId)]
+  );
+  return Number(row?.sold_qty || 0);
+}
+
+/**
  * Fetch transactions within an inclusive date range.
  * @param {string} startDate
  * @param {string} endDate
