@@ -11,12 +11,6 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "./assets/img/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
       "purpose": "maskable",
       "sizes": "1024x1024",
       "src": "./assets/icon/maskable_icon.png",
@@ -164,14 +158,14 @@
   "screenshots": [
     {
       "src": "./assets/img/screenshot-wide.png",
-      "sizes": "1280x720",
+      "sizes": "1602x902",
       "type": "image/png",
       "form_factor": "wide",
       "label": "ArusLog Dashboard (Desktop)"
     },
     {
       "src": "./assets/img/screenshot-narrow.png",
-      "sizes": "412x860",
+      "sizes": "628x915",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "ArusLog Dashboard (Mobile)"

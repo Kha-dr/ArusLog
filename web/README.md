@@ -34,7 +34,7 @@ Open `http://localhost:3000`.
 1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Drive API**.
 2. On **OAuth consent screen**, add the scope `https://www.googleapis.com/auth/drive.appdata`.
 3. Under **Credentials → Create Credentials → OAuth client ID** (Web application), add your origins under **Authorized JavaScript origins** (e.g. `http://localhost:3000`, `https://<user>.github.io`, `https://<app>.pages.dev`).
-4. Paste the **Client ID** in **Basis Data** (`#/databases`) inside the app, or set `DEFAULT_GOOGLE_CLIENT_ID` in `web/js/config.js`.
+4. Paste the **Client ID** in **Setting** (`#/setting`) inside the app, or set `DEFAULT_GOOGLE_CLIENT_ID` in `web/js/config.js`.
 
 ### How Token Refresh Works
 
@@ -45,5 +45,5 @@ Open `http://localhost:3000`.
 
 ## Local Files & Backups
 
-- **Direct `.sqlite` file (Chromium):** Link an existing `.sqlite` file or create a new `aruslog.sqlite` during onboarding or in **Basis Data** (`#/databases`).
-- **Export / Restore:** Export `.sqlite` or CSV backups, or restore a `.sqlite` file from **Basis Data** (`#/databases`).
+- **Direct `.sqlite` file (Chromium):** Link an existing `.sqlite` file or create a new `aruslog.sqlite` during onboarding or in **Setting** (`#/setting`).
+- **Export / Restore:** Export `.sqlite` or CSV backups, or restore a `.sqlite` file from **Setting** (`#/setting`).
