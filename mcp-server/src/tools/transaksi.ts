@@ -536,7 +536,7 @@ ATURAN BISNIS PENTING DARI SYSTEM PROMPT (aruslog://system_prompt):
                   'Nama barang atau deskripsi singkat. Harus digeneralisasikan tetapi tetap terdiversifikasi dan dapat dibedakan (contoh: "Nasi Padang", "Ayam Geprek", "Kopi Susu", "Mouse Wireless" — JANGAN terlalu abstrak seperti "Makan siang" / "Makanan" / "Barang", dan JANGAN terlalu spesifik seperti menyertakan nama warung/gramasi/SKU). Gunakan field Keterangan untuk detail merek/toko/SKU lengkap.'
               },
               rekening_sumber: {
-                type: ['integer', 'null'],
+                anyOf: [{ type: 'integer' }, { type: 'null' }],
                 description: `ID Rekening asal. WAJIB ambil dari hasil pemanggilan get_rekening PALING BARU (turn ini) — JANGAN pernah pakai ID dari ingatan/percakapan sebelumnya. (Wajib jika Pengeluaran/Pindah Buku)
 ATURAN PINDAH BUKU:
 1. Tidak boleh sama dengan rekening_masuk.
@@ -544,7 +544,7 @@ ATURAN PINDAH BUKU:
 3. Jika rekening asal adalah mata uang ASING (Emas/USD), maka rekening tujuan HARUS memiliki jenis mata uang asing yang sama.`
               },
               rekening_masuk: {
-                type: ['integer', 'null'],
+                anyOf: [{ type: 'integer' }, { type: 'null' }],
                 description: `ID Rekening tujuan. WAJIB ambil dari hasil pemanggilan get_rekening PALING BARU (turn ini) — JANGAN pernah pakai ID dari ingatan/percakapan sebelumnya. (Wajib jika Pemasukan/Pindah Buku)
 ATURAN PINDAH BUKU:
 1. Tidak boleh sama dengan rekening_sumber.
@@ -557,7 +557,7 @@ ATURAN PINDAH BUKU:
                   'Jumlah Per Kuantitas dalam Rupiah. Untuk selisih kurs: isi selisih nilainya di sini, set nominal_asing = 0.'
               },
               nominal_asing: {
-                type: ['number', 'null'],
+                anyOf: [{ type: 'number' }, { type: 'null' }],
                 description:
                   'Wajib diisi jika rekening menggunakan mata uang asing (Emas/USD). Masukkan nilai dalam satuan aslinya (misal: 0.1 untuk emas gram, bukan nilai rupiahnya).'
               },
@@ -586,7 +586,7 @@ ATURAN PINDAH BUKU:
 8. Masih ragu juga -> FALSE (default non-rutin).`
               },
               kelompok: {
-                type: ['string', 'null'],
+                anyOf: [{ type: 'string' }, { type: 'null' }],
                 default: null,
                 description: `Kategori transaksi. Gunakan get_kelompok untuk referensi, boleh buat baru sesuai kebutuhan. Aturan penentuan kelompok:
 1. OPERASIONAL (Rutin): Gunakan kategori umum (contoh: "Konsumsi", "Transportasi", "Listrik") jika dilakukan untuk kebutuhan dasar harian.
@@ -600,14 +600,14 @@ DILARANG ASAL PILIH: Analisis konteks waktu dan tujuan transaksi sebelum menentu
                 description: 'Format: YYYY-MM-DD (default: hari ini).'
               },
               relasi_transaksi: {
-                type: ['string', 'integer', 'null'],
+                anyOf: [{ type: 'string' }, { type: 'integer' }, { type: 'null' }],
                 description: `ID transaksi utama untuk menghubungkan beberapa item dalam satu struk/kejadian/aset. Pilihan format:
 - Referensi baris batch lokal: String dengan awalan "#" (misal: "#1", "#2") untuk menghubungkan ke baris transaksi sebelumnya dalam batch ini (1-based index). Sangat berguna untuk multi-struk atau pasangan aset (harta).
 - ID Database riil: Integer ID transaksi lama (misal: 84) yang didapat dari get_transaksi.
 - null: Jika transaksi mandiri (tanpa relasi) atau jika mengandalkan parameter autoRelate: true.`
               },
               keterangan: {
-                type: ['string', 'null'],
+                anyOf: [{ type: 'string' }, { type: 'null' }],
                 default: '',
                 description:
                   'Informasi tambahan tentang transaksi. Gunakan untuk detail spesifik yang tidak tercakup di field lain (contoh: nama toko, metode pembayaran, alasan pembelian).'
@@ -647,28 +647,30 @@ Gunakan untuk analisis/audit riwayat, atau menemukan ID transaksi lama sebelum u
       type: 'object',
       properties: {
         search: {
-          type: ['string', 'null'],
+          anyOf: [{ type: 'string' }, { type: 'null' }],
           description: 'Kata kunci: ID transaksi, nama barang, kelompok, keterangan, review, atau nama rekening.'
         },
         startDate: {
-          type: ['string', 'null'],
+          anyOf: [{ type: 'string' }, { type: 'null' }],
           description: 'Tanggal awal (YYYY-MM-DD).'
         },
         endDate: {
-          type: ['string', 'null'],
+          anyOf: [{ type: 'string' }, { type: 'null' }],
           description: 'Tanggal akhir (YYYY-MM-DD).'
         },
         jenis_transaksi: {
-          type: ['string', 'null'],
-          enum: ['Pengeluaran', 'Pemasukan', 'Pindah Buku', null],
+          anyOf: [
+            { type: 'string', enum: ['Pengeluaran', 'Pemasukan', 'Pindah Buku'] },
+            { type: 'null' }
+          ],
           description: 'Filter jenis transaksi.'
         },
         kelompok: {
-          type: ['string', 'null'],
+          anyOf: [{ type: 'string' }, { type: 'null' }],
           description: 'Filter nama kelompok (persis, tidak case-sensitive).'
         },
         rekening: {
-          type: ['integer', 'null'],
+          anyOf: [{ type: 'integer' }, { type: 'null' }],
           description: 'Filter ID rekening (cocok sebagai sumber maupun tujuan). Ambil ID dari get_rekening.'
         },
         limit: {
@@ -730,18 +732,18 @@ ATURAN PENTING:
                   'Nama barang atau deskripsi singkat. Harus digeneralisasikan tetapi tetap terdiversifikasi (contoh: "Nasi Padang", "Mouse Wireless", bukan "Makan Siang" atau detail merek/SKU).'
               },
               rekening_sumber: {
-                type: ['integer', 'null'],
+                anyOf: [{ type: 'integer' }, { type: 'null' }],
                 description:
                   'ID Rekening asal. WAJIB panggil get_rekening ulang dan pakai hasil terbaru bila mengubah field ini — jangan pakai ID dari ingatan.'
               },
               rekening_masuk: {
-                type: ['integer', 'null'],
+                anyOf: [{ type: 'integer' }, { type: 'null' }],
                 description:
                   'ID Rekening tujuan. WAJIB panggil get_rekening ulang dan pakai hasil terbaru bila mengubah field ini — jangan pakai ID dari ingatan.'
               },
               nominal: { type: 'number', description: 'Jumlah dalam Rupiah.' },
               nominal_asing: {
-                type: ['number', 'null'],
+                anyOf: [{ type: 'number' }, { type: 'null' }],
                 description: 'Wajib diisi jika mata uang asing (Emas/USD).'
               },
               kuantitas: { type: 'number' },
@@ -751,15 +753,15 @@ ATURAN PENTING:
                 description: 'Set false jika kelompok null. Rutin wajib memiliki kelompok.'
               },
               kelompok: {
-                type: ['string', 'null'],
+                anyOf: [{ type: 'string' }, { type: 'null' }],
                 description: 'Kategori transaksi atau null jika insidentil/tidak biasa. Wajib diisi jika rutin = true.'
               },
-              tanggal: { type: ['string', 'null'] },
-              relasi_transaksi: { type: ['integer', 'null'] },
-              keterangan: { type: ['string', 'null'] },
-              review: { type: ['string', 'null'], description: 'Catatan review transaksi.' },
+              tanggal: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+              relasi_transaksi: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+              keterangan: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+              review: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Catatan review transaksi.' },
               attachment: {
-                type: ['string', 'boolean', 'null'],
+                anyOf: [{ type: 'string' }, { type: 'boolean' }, { type: 'null' }],
                 description: 'Set TRUE jika ingin mengunggah/mengganti struk/nota/bukti transaksi (attachment) baru.'
               }
             },

@@ -154,12 +154,12 @@ export const WISHLIST_TOOLS: McpToolDefinition[] = [
       properties: {
         nama: { type: 'string', description: 'Nama barang' },
         harga_estimasi: {
-          type: ['number', 'null'],
+          anyOf: [{ type: 'number' }, { type: 'null' }],
           description: 'Estimasi harga barang dalam Rupiah (opsional)'
         },
-        link: { type: ['string', 'null'], description: 'Link/URL ke halaman produk (opsional)' },
+        link: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Link/URL ke halaman produk (opsional)' },
         catatan: {
-          type: ['string', 'null'],
+          anyOf: [{ type: 'string' }, { type: 'null' }],
           description: 'Catatan atau pertimbangan tentang barang ini, bisa diperbarui kapan saja lewat update_wishlist'
         }
       },
@@ -180,14 +180,14 @@ export const WISHLIST_TOOLS: McpToolDefinition[] = [
       type: 'object',
       properties: {
         id: { type: 'integer', description: 'ID item Wishlist yang akan diperbarui' },
-        nama: { type: ['string', 'null'], description: 'Nama baru barang Wishlist (opsional)' },
+        nama: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Nama baru barang Wishlist (opsional)' },
         harga_estimasi: {
-          type: ['number', 'null'],
+          anyOf: [{ type: 'number' }, { type: 'null' }],
           description: 'Estimasi harga baru dalam Rupiah (opsional)'
         },
-        link: { type: ['string', 'null'], description: 'Link/URL baru produk (opsional)' },
+        link: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'Link/URL baru produk (opsional)' },
         catatan: {
-          type: ['string', 'null'],
+          anyOf: [{ type: 'string' }, { type: 'null' }],
           description: 'Catatan atau pertimbangan baru (opsional)'
         }
       },
