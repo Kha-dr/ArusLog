@@ -18,6 +18,82 @@ import { signInGoogleWithProtection, guardLocalImportWhileSignedIn } from '../sy
 export const title = 'Pengaturan';
 
 const STYLE_ID = 'aruslog-databases-styles';
+const BULK_IMPORT_DEFAULT_HTML = /*html*/ '<i class="fas fa-cloud-upload-alt me-1"></i>Impor Lampiran';
+const bulkImportState = {
+  active: false,
+  done: 0,
+  total: 0,
+  failed: 0
+};
+
+function syncImportButtonUi() {
+  const btn = rootContainer?.querySelector('#btn-import-attachments');
+  if (!btn) return;
+  if (bulkImportState.active) {
+    btn.disabled = true;
+    btn.innerHTML = /*html*/ `<i class="fas fa-spinner fa-spin me-1"></i>Mengimpor ${bulkImportState.done}/${bulkImportState.total}...`;
+  } else {
+    btn.disabled = false;
+    btn.innerHTML = BULK_IMPORT_DEFAULT_HTML;
+  }
+}
+
+async function startBackgroundAttachmentImport(files, onProgressRefresh) {
+  if (bulkImportState.active || !files.length) return;
+  bulkImportState.active = true;
+  bulkImportState.done = 0;
+  bulkImportState.total = files.length;
+  bulkImportState.failed = 0;
+  syncImportButtonUi();
+
+  let saved = 0;
+  try {
+    const localInfo = await getConnectedLocalFile();
+    const toDrive = gdrive.isSignedIn();
+    const toFolder = Boolean(localInfo?.isFolder);
+    const concurrency = toDrive ? 3 : 5;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < files.length) {
+        const file = files[cursor++];
+        try {
+          await saveAttachment(file.name, file);
+          if (toFolder) await saveAttachmentToLocalDir(file.name, file);
+          if (toDrive) await gdrive.importAttachmentToDrive(file);
+          saved += 1;
+        } catch {
+          bulkImportState.failed += 1;
+        } finally {
+          bulkImportState.done += 1;
+          syncImportButtonUi();
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, () => worker()));
+
+    const targetLabel = ['browser', toFolder ? 'folder lokal' : null, toDrive ? 'Google Drive' : null]
+      .filter(Boolean)
+      .join(', ');
+    if (bulkImportState.failed > 0) {
+      showAlert(
+        `${saved} lampiran diimpor ke ${targetLabel}, ${bulkImportState.failed} gagal.`,
+        saved > 0 ? 'warning' : 'error'
+      );
+    } else {
+      showAlert(`${saved} lampiran berhasil diimpor ke ${targetLabel}.`, 'success');
+    }
+  } catch (err) {
+    showAlert(err?.message || 'Gagal mengimpor lampiran.', 'error');
+  } finally {
+    bulkImportState.active = false;
+    syncImportButtonUi();
+    if (typeof onProgressRefresh === 'function') {
+      await onProgressRefresh().catch(() => {});
+    }
+  }
+}
 const DATABASES_CSS = /*css*/ `
   .db-title {
     color: var(--primary-color);
@@ -376,14 +452,18 @@ function buildHtml() {
                   <button type="button" id="btn-download-sqlite" class="btn db-btn-outline w-100"><i class="fas fa-file-download me-1"></i>Download SQLite</button>
                 </div>
                 <div class="col-12 col-sm-6">
-                  <button type="button" id="btn-import-attachments" class="btn db-btn-outline w-100" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite"><i class="fas fa-cloud-upload-alt me-1"></i>Impor Lampiran</button>
-                  <input type="file" id="db-bulk-attachments" class="d-none" multiple accept="image/*,application/pdf">
+                  <label for="db-sqlite-restore-file" class="btn db-btn-outline w-100" title="Pulihkan database dari file .sqlite / .db"><i class="fas fa-file-upload me-1"></i>Restore SQLite</label>
+                  <input type="file" id="db-sqlite-restore-file" class="d-none" accept=".sqlite,.db,.sqlite3">
                 </div>
               </div>
-              <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline py-2 w-100"><i class="fas fa-broom me-1"></i>Bersihkan Cache Lampiran (<span id="db-att-cache-count">0</span>)</button>
-              <div>
-                <label for="db-sqlite-restore-file" class="form-label small mb-2 fw-semibold" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite">Restore SQLite (.sqlite / .db)</label>
-                <input type="file" id="db-sqlite-restore-file" class="form-control" accept=".sqlite,.db,.sqlite3">
+              <div class="row g-2">
+                <div class="col-12 col-sm-6">
+                  <button type="button" id="btn-import-attachments" class="btn btn-sm db-btn-outline py-2 w-100" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite"><i class="fas fa-cloud-upload-alt me-1"></i>Impor Lampiran</button>
+                  <input type="file" id="db-bulk-attachments" class="d-none" multiple accept="image/*,application/pdf">
+                </div>
+                <div class="col-12 col-sm-6">
+                  <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline py-2 w-100"><i class="fas fa-broom me-1"></i>Bersihkan Cache (<span id="db-att-cache-count">0</span>)</button>
+                </div>
               </div>
               ${
                 isFileSystemAccessSupported()
@@ -442,13 +522,9 @@ export async function mount(container, _params) {
     runAction(
       e.currentTarget,
       async () => {
-        const val = ($('#db-auth-relay-url')?.value.trim() || '').replace(/\/+$/, '');
-        if (val && !/^https?:\/\//i.test(val)) {
-          showAlert('URL MCP Server harus diawali https:// atau http://', 'warning');
-          return;
-        }
-        setAuthRelayUrl(val);
-        if (!val) {
+        const rawInput = ($('#db-auth-relay-url')?.value || '').trim();
+        if (!rawInput) {
+          setAuthRelayUrl('');
           const prevClientId = getGoogleClientId();
           setGoogleClientId('');
           if (prevClientId && prevClientId !== getGoogleClientId() && gdrive.isSignedIn()) {
@@ -459,18 +535,52 @@ export async function mount(container, _params) {
           return;
         }
 
+        if (/\s/.test(rawInput) || !/^https?:\/\//i.test(rawInput)) {
+          showAlert('URL MCP Server tidak valid. Harus diawali https:// atau http:// tanpa spasi.', 'warning');
+          return;
+        }
+
+        let val = '';
+        try {
+          const parsed = new URL(rawInput);
+          if (!parsed.hostname || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) {
+            throw new Error('Invalid URL');
+          }
+          val = `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '').replace(/\/mcp$/i, '');
+        } catch {
+          showAlert('Format URL MCP Server tidak valid. Contoh: https://arl-mcp.khadr.dev', 'warning');
+          return;
+        }
+
+        const inputEl = $('#db-auth-relay-url');
+        if (inputEl) inputEl.value = val;
+
         let syncedClientId = '';
         try {
           const resp = await fetch(`${val}/web-auth/config`, {
-            signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined
+            signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined
           });
+          if (resp.status === 401 || resp.status === 403) {
+            showAlert(
+              `MCP Server memblokir akses /web-auth/config (${resp.status}). Periksa kebijakan Cloudflare Access pada URL tersebut.`,
+              'error'
+            );
+            return;
+          }
           if (resp.ok) {
             const cfg = await resp.json().catch(() => null);
             syncedClientId = String(cfg?.googleClientId || '').trim();
           }
-        } catch {
-          // Optional endpoint: ignore if custom server doesn't expose /web-auth/config
+        } catch (err) {
+          const reason =
+            err?.name === 'TimeoutError'
+              ? 'Waktu koneksi habis (timeout).'
+              : 'Alamat tidak dapat dijangkau atau DNS tidak ditemukan.';
+          showAlert(`Gagal menghubungi MCP Server (${val}). ${reason}`, 'error');
+          return;
         }
+
+        setAuthRelayUrl(val);
         if (syncedClientId) {
           const prevClientId = getGoogleClientId();
           setGoogleClientId(syncedClientId);
@@ -544,40 +654,16 @@ export async function mount(container, _params) {
   );
 
   $('#btn-import-attachments')?.addEventListener('click', () => {
+    if (bulkImportState.active) return;
     $('#db-bulk-attachments')?.click();
   });
 
-  $('#db-bulk-attachments')?.addEventListener('change', (e) =>
-    runAction(
-      $('#btn-import-attachments'),
-      async () => {
-        const files = [...(e.target.files || [])];
-        e.target.value = '';
-        if (!files.length) return;
-        const localInfo = await getConnectedLocalFile();
-        const toDrive = gdrive.isSignedIn();
-        const toFolder = Boolean(localInfo?.isFolder);
-        const btn = $('#btn-import-attachments');
-        let saved = 0;
-        for (let i = 0; i < files.length; i++) {
-          if (!isMounted) return;
-          if (btn)
-            btn.innerHTML = /*html*/ `<i class="fas fa-spinner fa-spin me-1"></i>Mengimpor ${i + 1}/${files.length}...`;
-          await saveAttachment(files[i].name, files[i]);
-          if (toFolder) await saveAttachmentToLocalDir(files[i].name, files[i]);
-          if (toDrive) await gdrive.importAttachmentToDrive(files[i]);
-          saved += 1;
-        }
-        if (!isMounted) return;
-        await refreshAttCacheUi();
-        const targetLabel = ['browser', toFolder ? 'folder lokal' : null, toDrive ? 'Google Drive' : null]
-          .filter(Boolean)
-          .join(', ');
-        showAlert(`${saved} lampiran berhasil diimpor ke ${targetLabel}.`, 'success');
-      },
-      'Gagal mengimpor lampiran'
-    )
-  );
+  $('#db-bulk-attachments')?.addEventListener('change', (e) => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    void startBackgroundAttachmentImport(files, () => (isMounted ? refreshAttCacheUi() : Promise.resolve()));
+  });
 
   $('#btn-drive-compact')?.addEventListener('click', (e) =>
     runAction(
@@ -723,6 +809,7 @@ export async function mount(container, _params) {
     )
   );
 
+  syncImportButtonUi();
   dbUpdatedHandler = () => refreshSyncStatus();
   window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
   await refreshSyncStatus();
