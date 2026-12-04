@@ -548,7 +548,9 @@ function renderOnboardingSheet(body, signal) {
 
   body.innerHTML = /*html*/ `
     <h5 class="onboard-title mb-0 text-center">Selamat Datang</h5>
-    <p class="small onboard-muted text-center mb-2">Pilih penyimpanan</p>
+    <p class="small onboard-muted text-center mb-2" style="max-width: 320px;">
+      Catat cashflow &amp; keuangan pribadi, lokal atau sinkronisasi Google Drive.
+    </p>
 
     <div class="w-100 d-flex flex-column gap-2" style="max-width: 360px;">
       ${

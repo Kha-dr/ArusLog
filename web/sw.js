@@ -24,6 +24,7 @@ const PRECACHE_URLS = [
   './js/models/transaksi.js',
   './js/models/rekening.js',
   './js/models/wishlist.js',
+  './js/sync/gdrive-errors.js',
   './js/sync/gdrive.js',
   './js/sync/guard.js',
   './js/views/onboarding.js',

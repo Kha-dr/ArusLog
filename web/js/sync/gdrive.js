@@ -1,6 +1,7 @@
 import { db, saveAttachment, readAttachment, deleteAttachment, listAttachments } from '../db/client.js';
 import { saveAttachmentToLocalDir, readAttachmentFromLocalDir } from '../db/local-file.js';
 import { GOOGLE_DRIVE_SCOPE, getGoogleClientId, getAuthRelayUrl } from '../config.js';
+import { formatDriveApiError, formatGisError } from './gdrive-errors.js';
 
 const DRIVE_DB_FILENAME = 'aruslog.sqlite';
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
@@ -347,7 +348,15 @@ async function authFetch(url, options = {}) {
     });
   };
 
-  let response = await doFetch();
+  let response;
+  try {
+    response = await doFetch();
+  } catch (err) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Tidak ada koneksi internet untuk menghubungi Google Drive.');
+    }
+    throw new Error(`Gagal menghubungi Google Drive: ${err?.message || 'kesalahan jaringan'}`);
+  }
 
   if (response.status === 401) {
     clearSessionToken();
@@ -362,14 +371,13 @@ async function authFetch(url, options = {}) {
   }
 
   if (!response.ok) {
-    let detail = '';
+    let rawText = '';
     try {
-      const text = await response.text();
-      detail = text ? `: ${text}` : '';
+      rawText = await response.text();
     } catch {
-      detail = '';
+      rawText = '';
     }
-    throw new Error(`Google Drive API error (${response.status})${detail}`);
+    throw new Error(formatDriveApiError(response.status, rawText));
   }
 
   return response;
@@ -481,12 +489,12 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
             const syncResult = await pullIfNewer();
             resolve(syncResult);
           } catch (err) {
+            updateStatus('Error', 'danger');
             reject(err);
           }
         },
         error_callback: (err) => {
-          const message = err?.message || err?.type || 'Google Sign-In dibatalkan.';
-          reject(new Error(message));
+          reject(new Error(formatGisError(err)));
         }
       });
 
@@ -510,6 +518,15 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
           return;
         }
 
+        if (response.scope && !response.scope.includes('drive.appdata')) {
+          reject(
+            new Error(
+              'Izin Google Drive (appDataFolder) belum dicentang. Silakan login ulang dan centang izin Google Drive.'
+            )
+          );
+          return;
+        }
+
         const expiresInSec = Number(response.expires_in) || 3600;
         saveSessionToken(response.access_token, Date.now() + expiresInSec * 1000);
         updateStatus('Syncing...', 'info');
@@ -525,12 +542,12 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
           const syncResult = await pullIfNewer();
           resolve(syncResult);
         } catch (err) {
+          updateStatus('Error', 'danger');
           reject(err);
         }
       },
       error_callback: (err) => {
-        const message = err?.message || err?.type || 'Google Sign-In dibatalkan.';
-        reject(new Error(message));
+        reject(new Error(formatGisError(err)));
       }
     });
 
