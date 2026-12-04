@@ -22,7 +22,9 @@ import {
   handleWebAuthRefresh
 } from './web-auth.js';
 
-export interface Env extends OAuthEnv {}
+export interface Env extends OAuthEnv {
+  ASSETS?: { fetch(request: Request): Promise<Response> };
+}
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -348,6 +350,10 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       405,
       { Allow: 'POST, OPTIONS' }
     );
+  }
+
+  if (env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) {
+    return env.ASSETS.fetch(request);
   }
 
   return jsonResponse({ error: 'not_found' }, 404);
