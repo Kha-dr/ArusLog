@@ -1,4 +1,4 @@
-name = "aruslog-mcp-server"
+name = "aruslog"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
@@ -6,9 +6,11 @@ compatibility_date = "2025-01-01"
 directory = "../web"
 binding = "ASSETS"
 
+[vars]
+GOOGLE_CLIENT_ID = "717721539852-1tb1neckm8al982i7hr6tf5jr17rh72d.apps.googleusercontent.com"
+
 # Zero hardcoded secrets in this file.
-# Set your Google OAuth Web Client credentials via Wrangler secrets before deploying:
-#   npx wrangler secret put GOOGLE_CLIENT_ID
+# Set your Google OAuth Web Client secret via Wrangler secrets before deploying:
 #   npx wrangler secret put GOOGLE_CLIENT_SECRET
 #
 # For local development (`npm run dev`), create a gitignored `.dev.vars` file:
