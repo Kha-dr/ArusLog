@@ -545,13 +545,13 @@ function handlePresetLoad() {
       ? preset.charts
       : preset.options || preset.optionsBuilder
         ? [
-            {
-              target: DEFAULT_CHART_TARGET,
-              code: preset.code || null,
-              optionsBuilder: preset.optionsBuilder || null,
-              options: preset.options || null
-            }
-          ]
+          {
+            target: DEFAULT_CHART_TARGET,
+            code: preset.code || null,
+            optionsBuilder: preset.optionsBuilder || null,
+            options: preset.options || null
+          }
+        ]
         : [];
 
   if (chartList.length === 0) return;
@@ -1344,7 +1344,7 @@ function unregisterWebMCPAnalytics() {
   if (mc && typeof mc.unregisterTool === 'function') {
     for (const name of WEBMCP_ANALISIS_TOOL_NAMES) {
       try {
-        Promise.resolve(mc.unregisterTool(name)).catch(() => {});
+        Promise.resolve(mc.unregisterTool(name)).catch(() => { });
       } catch {
         // Ignore unregister errors
       }
@@ -1374,7 +1374,7 @@ function buildSkeletonHtml() {
         <div class="card-body p-3 p-sm-4">
           <div class="d-flex flex-column flex-lg-row justify-content-between align-items-center gap-3 mb-3 text-center text-lg-start">
             <div>
-              <h5 class="fw-bold mb-1 analisis-title"><i class="fas fa-chart-line me-2"></i>Analisis Keuangan</h5>
+              <h1 class="h5 fw-bold mb-1 analisis-title"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>Analisis Keuangan</h1>
               <div id="analisis-tx-count" class="small text-muted">Memuat data...</div>
             </div>
             <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-lg-end gap-2 mx-auto mx-lg-0">
@@ -1383,7 +1383,7 @@ function buildSkeletonHtml() {
                 <span class="input-group-text">s/d</span>
                 <input class="form-control" id="analisis-end-date" type="text" placeholder="Akhir" readonly>
               </div>
-              <button type="button" id="btn-download-csv" class="btn btn-sm analisis-btn-outline flex-shrink-0" title="Ekspor transaksi rentang tanggal aktif ke CSV">
+              <button type="button" id="btn-download-csv" class="btn btn-sm analisis-btn-outline py-2 flex-shrink-0" title="Ekspor transaksi rentang tanggal aktif ke CSV">
                 <i class="fas fa-file-csv me-1"></i>Ekspor CSV
               </button>
             </div>
@@ -1416,7 +1416,7 @@ function buildSkeletonHtml() {
         <div class="col-12 col-lg-8">
           <div class="card rounded-4 overflow-hidden h-100">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
-              <h6 class="fw-bold mb-0"><i class="fas fa-wave-square me-2 text-info"></i>Tren Harian Pemasukan & Pengeluaran</h6>
+              <h2 class="h6 fw-bold mb-0"><i class="fas fa-wave-square me-2 text-info" aria-hidden="true"></i>Tren Harian Pemasukan & Pengeluaran</h2>
             </div>
             <div class="card-body">
               <div id="analisis-trend-chart" style="min-height: 300px;"></div>
@@ -1426,7 +1426,7 @@ function buildSkeletonHtml() {
         <div class="col-12 col-lg-4">
           <div class="card rounded-4 overflow-hidden h-100">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
-              <h6 class="fw-bold mb-0"><i class="fas fa-balance-scale me-2 text-warning"></i>Rutin vs Non-Rutin</h6>
+              <h2 class="h6 fw-bold mb-0"><i class="fas fa-balance-scale me-2 text-warning" aria-hidden="true"></i>Rutin vs Non-Rutin</h2>
             </div>
             <div class="card-body">
               <div id="analisis-rutin-chart" style="min-height: 300px;"></div>
@@ -1440,7 +1440,7 @@ function buildSkeletonHtml() {
         <div class="col-12 col-lg-5">
           <div class="card rounded-4 overflow-hidden h-100">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
-              <h6 class="fw-bold mb-0"><i class="fas fa-chart-pie me-2 text-primary"></i>Pengeluaran per Kelompok</h6>
+              <h2 class="h6 fw-bold mb-0"><i class="fas fa-chart-pie me-2 text-primary" aria-hidden="true"></i>Pengeluaran per Kelompok</h2>
             </div>
             <div class="card-body">
               <div id="analisis-kelompok-chart" style="min-height: 320px;"></div>
@@ -1450,7 +1450,7 @@ function buildSkeletonHtml() {
         <div class="col-12 col-lg-7">
           <div class="card rounded-4 overflow-hidden h-100">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
-              <h6 class="fw-bold mb-0"><i class="fas fa-fire me-2 text-danger"></i>10 Pengeluaran Terbesar</h6>
+              <h2 class="h6 fw-bold mb-0"><i class="fas fa-fire me-2 text-danger" aria-hidden="true"></i>10 Pengeluaran Terbesar</h2>
             </div>
             <div class="card-body p-0">
               <div class="table-responsive">
@@ -1478,7 +1478,7 @@ function buildSkeletonHtml() {
       <!-- Row 2.5: Treemap Komposisi Pengeluaran Berdasarkan Kelompok -->
       <div class="card rounded-4 overflow-hidden mb-3">
         <div class="card-header bg-transparent border-0 pt-3 px-3">
-          <h6 class="fw-bold mb-0"><i class="fas fa-th-large me-2 text-danger"></i>Komposisi Pengeluaran Berdasarkan Kelompok</h6>
+          <h2 class="h6 fw-bold mb-0"><i class="fas fa-th-large me-2 text-danger" aria-hidden="true"></i>Komposisi Pengeluaran Berdasarkan Kelompok</h2>
         </div>
         <div class="card-body">
           <div id="analisis-treemap-chart" style="min-height: 340px;"></div>
@@ -1488,26 +1488,28 @@ function buildSkeletonHtml() {
       <!-- Row 3: AI / WebMCP Dynamic Charts & Local Presets -->
       <div class="card analisis-card rounded-4 overflow-hidden mb-4">
         <div class="card-header bg-transparent border-0 pt-3 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <h6 class="fw-bold mb-0"><i class="fas fa-robot me-2" style="color: var(--primary-color);"></i>Grafik Dinamis AI (WebMCP) & Preset Lokal</h6>
-          <button type="button" class="btn btn-sm analisis-btn-outline" id="btn-toggle-log">Log Transformasi</button>
+          <h2 class="h6 fw-bold mb-0"><i class="fas fa-robot me-2" style="color: var(--primary-color);" aria-hidden="true"></i>Grafik Dinamis AI (WebMCP) & Preset Lokal</h2>
+          <button type="button" class="btn btn-sm analisis-btn-outline py-2" id="btn-toggle-log">Log Transformasi</button>
         </div>
         <div class="card-body">
           <div class="row g-2 align-items-center mb-3">
             <div class="col-12 col-md">
-              <div class="input-group input-group-sm">
-                <select class="form-select" id="preset-select">
-                  <option value="">Preset tersimpan...</option>
-                </select>
-                <button type="button" class="btn analisis-btn-outline" id="preset-load" title="Muat preset" disabled>
+              <div class="d-flex gap-2 align-items-center">
+                <div class="flex-grow-1 min-w-0">
+                  <select id="preset-select">
+                    <option value="">Preset tersimpan...</option>
+                  </select>
+                </div>
+                <button type="button" class="btn btn-sm analisis-btn-outline text-nowrap py-2" id="preset-load" title="Muat preset" disabled>
                   <i class="fas fa-play me-1"></i>Muat
                 </button>
               </div>
             </div>
             <div class="col-12 col-md-auto d-flex gap-2">
-              <button type="button" class="btn btn-sm analisis-btn-primary flex-fill flex-md-grow-0" id="preset-save" title="Simpan grafik saat ini sebagai preset" disabled>
+              <button type="button" class="btn btn-sm analisis-btn-primary py-2 flex-fill flex-md-grow-0" id="preset-save" title="Simpan grafik saat ini sebagai preset" disabled>
                 <i class="fas fa-save me-1"></i>Simpan
               </button>
-              <button type="button" class="btn btn-sm analisis-btn-danger flex-fill flex-md-grow-0" id="preset-delete" title="Hapus preset" disabled>
+              <button type="button" class="btn btn-sm analisis-btn-danger py-2 flex-fill flex-md-grow-0" id="preset-delete" title="Hapus preset" disabled>
                 <i class="fas fa-trash me-1"></i>Hapus
               </button>
             </div>

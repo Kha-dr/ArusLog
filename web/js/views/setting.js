@@ -290,16 +290,16 @@ function buildHtml(clientId) {
       <div class="row g-3 justify-content-center">
         <div class="col-12 col-lg-8 d-flex flex-column gap-3">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h4 class="fw-bold mb-0 db-title"><i class="fas fa-cog me-2"></i>Pengaturan</h4>
+            <h1 class="h4 fw-bold mb-0 db-title"><i class="fas fa-cog me-2" aria-hidden="true"></i>Pengaturan</h1>
             <div class="d-flex flex-wrap align-items-center gap-2">
-              <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline"><i class="fas fa-copy me-1"></i>Salin Prompt AI</button>
               <span id="db-drive-status-badge" class="badge text-bg-secondary">Lokal</span>
               <span id="db-drive-pending-badge" class="badge d-none" style="background-color: var(--primary-color); color: var(--white-color);">0 pending delta</span>
+              <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline"><i class="fas fa-copy py-1 me-1"></i>Salin Prompt AI</button>
             </div>
           </div>
           <div class="card db-card rounded-4">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
-              <h6 class="fw-bold mb-0"><i class="fab fa-google-drive me-2" style="color: var(--green-color);"></i>Google Drive Sync</h6>
+              <h2 class="h6 fw-bold mb-0"><i class="fab fa-google-drive me-2" style="color: var(--green-color);" aria-hidden="true"></i>Google Drive Sync</h2>
             </div>
             <div class="card-body">
               <div class="small text-muted mb-3">Sinkronisasi terakhir: <span id="db-drive-last-synced" class="fw-semibold" style="color: var(--black-color);">-</span></div>
@@ -317,23 +317,23 @@ function buildHtml(clientId) {
                   </div>
                   <div>
                     <label for="db-google-client-id" class="form-label small fw-semibold mb-1">Google OAuth Client ID</label>
-                    <div class="d-flex gap-2 align-items-center">
-                      <input type="text" id="db-google-client-id" class="form-control form-control-sm db-input" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}">
-                      <button type="button" id="btn-save-client-id" class="btn btn-sm db-btn-outline text-nowrap">Simpan</button>
+                    <div class="input-group py-2">
+                      <input type="text" id="db-google-client-id" class="form-control" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}">
+                      <button type="button" id="btn-save-client-id" class="btn db-btn-outline text-nowrap">Simpan</button>
                     </div>
                   </div>
                   <div>
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
                       <label for="db-auth-relay-url" class="form-label small fw-semibold mb-0" title="Opsional: URL Worker untuk memperbarui token Drive otomatis tiap 1 jam">Relay URL Refresh Token <span class="text-muted fw-normal">(Opsional)</span></label>
-                      <a href="${APP_CONFIG.repo}/blob/main/mcp-server/README.md" target="_blank" rel="noopener noreferrer" class="small text-decoration-none" style="color: var(--primary-color);"><i class="fas fa-book-open me-1"></i>Panduan MCP Server</a>
+                      <a href="${APP_CONFIG.repo}/blob/main/mcp-server/README.md" target="_blank" rel="noopener noreferrer" class="small text-decoration-none" style="color: var(--primary-color); font-size: 0.875rem;"><i class="fas fa-book-open me-1"></i><i>Panduan</i></a>
                     </div>
-                    <div class="d-flex gap-2 align-items-center">
-                      <input type="url" id="db-auth-relay-url" class="form-control form-control-sm db-input" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
-                      <button type="button" id="btn-save-auth-relay" class="btn btn-sm db-btn-outline text-nowrap">Simpan</button>
+                    <div class="input-group py-2">
+                      <input type="url" id="db-auth-relay-url" class="form-control" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
+                      <button type="button" id="btn-save-auth-relay" class="btn db-btn-outline text-nowrap">Simpan</button>
                     </div>
                   </div>
                   <div class="pt-1">
-                    <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
+                    <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning py-2 w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
                   </div>
                 </div>
               </details>
@@ -341,7 +341,7 @@ function buildHtml(clientId) {
           </div>
 
           <div class="card db-card rounded-4 flex-grow-1">
-            <div class="card-header bg-transparent border-0 pt-3 px-3"><h6 class="fw-bold mb-0"><i class="fas fa-hdd me-2" style="color: var(--yellow-color);"></i>Cadangan Data &amp; Lampiran</h6></div>
+            <div class="card-header bg-transparent border-0 pt-3 px-3"><h2 class="h6 fw-bold mb-0"><i class="fas fa-hdd me-2" style="color: var(--yellow-color);" aria-hidden="true"></i>Cadangan Data &amp; Lampiran</h2></div>
             <div class="card-body d-flex flex-column gap-3">
               <div class="row g-2">
                 <div class="col-12 col-sm-6">
@@ -352,30 +352,30 @@ function buildHtml(clientId) {
                   <input type="file" id="db-bulk-attachments" class="d-none" multiple accept="image/*,application/pdf">
                 </div>
               </div>
-              <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline w-100"><i class="fas fa-broom me-1"></i>Bersihkan Cache Lampiran (<span id="db-att-cache-count">0</span>)</button>
+              <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline py-2 w-100"><i class="fas fa-broom me-1"></i>Bersihkan Cache Lampiran (<span id="db-att-cache-count">0</span>)</button>
               <div>
-                <label for="db-sqlite-restore-file" class="form-label small fw-semibold mb-1" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite">Restore SQLite (.sqlite / .db)</label>
+                <label for="db-sqlite-restore-file" class="form-label small mb-2 fw-semibold" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite">Restore SQLite (.sqlite / .db)</label>
                 <input type="file" id="db-sqlite-restore-file" class="form-control" accept=".sqlite,.db,.sqlite3">
               </div>
               ${isFileSystemAccessSupported() ? `
               <div class="d-flex flex-column gap-2 pt-2 border-top">
-                <div class="d-flex justify-content-between align-items-center small">
+                <div class="d-flex mb-2 justify-content-between align-items-center small">
                   <span class="text-muted">Penyimpanan Lokal</span>
                   <strong id="db-local-file-name" style="color: var(--black-color);">-</strong>
                 </div>
                 <div class="d-flex flex-wrap gap-2 w-100">
-                  <button type="button" id="btn-connect-local" class="btn db-btn-outline btn-sm flex-fill">
+                  <button type="button" id="btn-connect-local" class="btn db-btn-outline btn-sm py-2 flex-fill">
                     <i class="fas fa-folder-open me-1"></i><span id="btn-connect-local-label">Hubungkan Lokal</span>
                   </button>
-                  <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
+                  <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm py-2 d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
                 </div>
               </div>` : ''}
               <div class="row g-2 pt-2 border-top">
                 <div class="col-12 col-sm-6">
-                  <button type="button" id="btn-reinitialize-sql" class="btn db-btn-danger btn-sm w-100" title="Ringkas transaksi menjadi Saldo Awal"><i class="fas fa-sync-alt me-1"></i>Reinitialize SQL</button>
+                  <button type="button" id="btn-reinitialize-sql" class="btn db-btn-danger btn-sm py-2 w-100" title="Ringkas transaksi menjadi Saldo Awal"><i class="fas fa-sync-alt me-1"></i>Reinitialize SQL</button>
                 </div>
                 <div class="col-12 col-sm-6">
-                  <button type="button" id="btn-reset-onboarding" class="btn btn-outline-danger btn-sm w-100" title="Hapus data lokal di browser & mulai ulang aplikasi"><i class="fas fa-trash-alt me-1"></i>Clear App</button>
+                  <button type="button" id="btn-reset-onboarding" class="btn btn-outline-danger py-2 btn-sm w-100" title="Hapus data lokal di browser & mulai ulang aplikasi"><i class="fas fa-trash-alt me-1"></i>Clear App</button>
                 </div>
               </div>
             </div>

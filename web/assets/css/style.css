@@ -131,6 +131,36 @@
   --bs-border-color: #45475a;
   --bs-box-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--primary-color) 38%, transparent);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--primary-color) 68%, transparent);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--primary-color) 45%, transparent) transparent;
+  }
+}
+
 .btn-outline-primary,
 .btn-outline-success,
 .font-weight-bold {
@@ -565,11 +595,40 @@ details {
   .form-check-input {
     background-color: var(--checkbox-color);
     border-color: var(--checkbox-color);
+    cursor: pointer;
+    transition: box-shadow 0.15s ease, outline-color 0.15s ease, background-color 0.15s ease;
   }
+  .form-check-label {
+    cursor: pointer;
+  }
+}
+
+.form-check-input:focus-visible {
+  outline: 2.5px solid var(--primary-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-color) 28%, transparent) !important;
+}
+
+.form-check:has(.form-check-input:focus-visible) {
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--primary-color) 8%, transparent);
 }
 
 #form {
   --input-margin-top: 3vw;
+  dialog & {
+    --input-margin-top: 0.75rem;
+    .form-group {
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 1rem;
+      .form-control {
+        padding: 0.6em 1em;
+      }
+      label {
+        top: -0.55rem;
+      }
+    }
+  }
   input {
     box-shadow: none;
     border: 3px color-mix(in srgb, var(--primary-color) 30%, transparent);
@@ -682,7 +741,7 @@ details {
         color: inherit;
         border: 4px var(--primary-color);
         border-style: none none solid none;
-        background-color: var(--bg-color);
+        background-color: transparent;
       }
     }
     .info {
@@ -723,11 +782,17 @@ details {
       /* --primary-color: var(--disabled-color) !important; */
     }
     &:has(.form-control:focus),
-    &:has(input:focus) {
-      box-shadow:
-        0 -7px 4px -4px
-          color-mix(in srgb, var(--primary-color) 30%, transparent),
-        0 7px 4px -4px color-mix(in srgb, var(--primary-color) 30%, transparent);
+    &:has(input:focus),
+    &:has(.ss-main:focus-visible) {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 24%, transparent);
+      background-color: color-mix(in srgb, var(--primary-color) 4%, transparent);
+    }
+    &:has(.form-control:focus-visible),
+    &:has(input:focus-visible),
+    &:has(.ss-main:focus-visible) {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
     &:has(input.form-control[readonly]) {
       --primary-color: color-mix(
@@ -1164,20 +1229,100 @@ details {
   color: var(--black-color);
 }
 
-[data-bs-theme="dark"] .flatpickr-calendar {
-  background: #242438;
-  border-color: #45475a;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+.flatpickr-calendar {
+  background: var(--bg-color) !important;
+  color: var(--black-color) !important;
+  border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--shadow-color, var(--black-color)) 18%, transparent) !important;
+  padding: 0.5rem 0.65rem !important;
+  width: fit-content !important;
 }
 
-[data-bs-theme="dark"] .flatpickr-calendar.arrowTop::before,
-[data-bs-theme="dark"] .flatpickr-calendar.arrowTop::after {
-  border-bottom-color: #242438 !important;
+.flatpickr-months,
+.flatpickr-weekdays,
+.flatpickr-days,
+.dayContainer {
+  background: transparent !important;
 }
 
-[data-bs-theme="dark"] .flatpickr-calendar.arrowBottom::before,
-[data-bs-theme="dark"] .flatpickr-calendar.arrowBottom::after {
-  border-top-color: #242438 !important;
+.flatpickr-months .flatpickr-month,
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month,
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-current-month input.cur-year,
+span.flatpickr-weekday {
+  color: var(--black-color) !important;
+  fill: var(--black-color) !important;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months option {
+  background: var(--bg-color) !important;
+  color: var(--black-color) !important;
+}
+
+.flatpickr-calendar.arrowTop::before,
+.flatpickr-calendar.arrowTop::after {
+  border-bottom-color: var(--bg-color) !important;
+}
+
+.flatpickr-calendar.arrowBottom::before,
+.flatpickr-calendar.arrowBottom::after {
+  border-top-color: var(--bg-color) !important;
+}
+
+.flatpickr-day {
+  border-radius: 8px !important;
+  color: var(--black-color) !important;
+}
+
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay,
+.flatpickr-day.flatpickr-disabled {
+  color: color-mix(in srgb, var(--black-color) 38%, transparent) !important;
+}
+
+.flatpickr-day:hover,
+.flatpickr-day:focus {
+  background: color-mix(in srgb, var(--primary-color) 16%, transparent) !important;
+  border-color: transparent !important;
+  color: var(--primary-color) !important;
+}
+
+.flatpickr-day.inRange {
+  border-radius: 0 !important;
+  background: color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
+  border-color: transparent !important;
+  box-shadow:
+    -5px 0 0 color-mix(in srgb, var(--primary-color) 20%, transparent),
+    5px 0 0 color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+  background: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+  color: #fbfbfb !important;
+}
+
+.flatpickr-day.startRange:not(.endRange) {
+  border-radius: 8px 0 0 8px !important;
+  box-shadow: 5px 0 0 color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
+}
+
+.flatpickr-day.endRange:not(.startRange) {
+  border-radius: 0 8px 8px 0 !important;
+  box-shadow: -5px 0 0 color-mix(in srgb, var(--primary-color) 20%, transparent) !important;
+}
+
+.flatpickr-day.startRange.endRange {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.flatpickr-day.today:not(.selected) {
+  border-color: color-mix(in srgb, var(--primary-color) 60%, transparent) !important;
 }
 
 .fp-preset-bar {
@@ -1185,7 +1330,8 @@ details {
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  padding: 8px 10px 10px;
+  max-width: 308px;
+  padding: 8px 6px 6px;
   border-top: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent);
 }
 
@@ -1272,6 +1418,41 @@ details {
 [data-bs-theme="dark"] .flatpickr-day.prevMonthDay,
 [data-bs-theme="dark"] .flatpickr-day.nextMonthDay {
   color: var(--black-color-4);
+}
+
+.ss-main.form-select,
+.ss-content.form-select {
+  background-image: none !important;
+}
+
+.ss-content,
+#barang-suggest-list {
+  background-color: var(--bg-color);
+  border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent) !important;
+  border-radius: 0 0 12px 12px !important;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--shadow-color, var(--black-color)) 18%, transparent) !important;
+  overflow: hidden;
+}
+
+.ss-content .ss-list .ss-option,
+#barang-suggest-list .list-group-item {
+  padding: 0.55rem 0.85rem;
+  background-color: transparent;
+  color: var(--black-color);
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--primary-color) 12%, transparent);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+#barang-suggest-list .list-group-item:last-child {
+  border-bottom: none;
+}
+
+#barang-suggest-list .list-group-item:hover,
+#barang-suggest-list .list-group-item.active {
+  background-color: color-mix(in srgb, var(--primary-color) 16%, transparent);
+  color: var(--primary-color);
+  border-color: color-mix(in srgb, var(--primary-color) 18%, transparent);
 }
 
 [data-bs-theme="dark"] .ss-main {
@@ -1695,7 +1876,7 @@ nav.container-full .navbar.is-hero-morphing #nav-record-btn {
 }
 
 .onboard-muted {
-  color: rgba(251, 251, 251, 0.85) !important;
+  color: rgba(251, 251, 251, 0.96) !important;
 }
 
 .onboard-link {
