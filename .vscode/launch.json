@@ -7,6 +7,16 @@
       "request": "launch",
       "url": "http://localhost:3000",
       "webRoot": "${workspaceFolder}/web",
+      "userDataDir": false,
+      "preLaunchTask": "Serve ArusLog Web"
+    },
+    {
+      "name": "Attach ArusLog Web (Chrome)",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "urlFilter": "http://localhost:3000*",
+      "webRoot": "${workspaceFolder}/web",
       "preLaunchTask": "Serve ArusLog Web"
     },
     {
