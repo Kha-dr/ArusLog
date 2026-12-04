@@ -286,6 +286,9 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     });
   }
 
+  if (request.method === 'GET' && path === '/web-auth/config') {
+    return jsonResponse({ googleClientId: env.GOOGLE_CLIENT_ID || '' }, 200, CORS_HEADERS);
+  }
   if (request.method === 'POST' && path === '/web-auth/exchange') {
     return handleWebAuthExchange(request, env);
   }

@@ -318,7 +318,7 @@ async function handleRestoreSqlite(event) {
   }
 }
 
-function buildHtml(clientId) {
+function buildHtml() {
   return /*html*/ `
     <div class="container py-3 pb-5">
       <div class="row g-3 justify-content-center">
@@ -350,21 +350,15 @@ function buildHtml(clientId) {
                     <span id="db-storage-mode" class="badge bg-body-secondary text-body border">-</span>
                   </div>
                   <div>
-                    <label for="db-google-client-id" class="form-label small fw-semibold mb-1">Google OAuth Client ID</label>
-                    <div class="input-group py-2">
-                      <input type="text" id="db-google-client-id" class="form-control" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="${escapeHtml(clientId)}">
-                      <button type="button" id="btn-save-client-id" class="btn db-btn-outline text-nowrap">Simpan</button>
-                    </div>
-                  </div>
-                  <div>
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
-                      <label for="db-auth-relay-url" class="form-label small fw-semibold mb-0" title="Opsional: URL Worker untuk memperbarui token Drive otomatis tiap 1 jam">Relay URL Refresh Token <span class="text-muted fw-normal">(Opsional)</span></label>
-                      <a href="${APP_CONFIG.repo}/blob/main/mcp-server/README.md" target="_blank" rel="noopener noreferrer" class="small text-decoration-none" style="color: var(--primary-color); font-size: 0.875rem;"><i class="fas fa-book-open me-1"></i><i>Panduan</i></a>
+                      <label for="db-auth-relay-url" class="form-label small fw-semibold mb-0">URL MCP Server <span class="text-muted fw-normal">(Opsional)</span></label>
+                      <a href="${APP_CONFIG.repo}/blob/main/mcp-server/README.md" target="_blank" rel="noopener noreferrer" class="small text-decoration-none" style="color: var(--primary-color); font-size: 0.875rem;"><i class="fas fa-book-open me-1" aria-hidden="true"></i><i>Panduan</i></a>
                     </div>
                     <div class="input-group py-2">
-                      <input type="url" id="db-auth-relay-url" class="form-control" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
+                      <input type="url" id="db-auth-relay-url" class="form-control" placeholder="https://aruslog-mcp.example.workers.dev" value="${escapeHtml(getAuthRelayUrl())}">
                       <button type="button" id="btn-save-auth-relay" class="btn db-btn-outline text-nowrap">Simpan</button>
                     </div>
+                    <div class="small text-muted">Otomatis menyinkronkan Google Client ID &amp; pembaruan sesi Google Drive setiap 1 jam.</div>
                   </div>
                   <div class="pt-1">
                     <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning py-2 w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
@@ -442,24 +436,56 @@ export async function mount(container, _params) {
     styleEl.textContent = DATABASES_CSS;
     document.head.appendChild(styleEl);
   }
-  container.innerHTML = buildHtml(getGoogleClientId());
+  container.innerHTML = buildHtml();
 
-  $('#btn-save-client-id')?.addEventListener('click', () => {
-    const val = $('#db-google-client-id')?.value.trim() || '';
-    setGoogleClientId(val);
-    showAlert(val ? 'Google OAuth Client ID disimpan.' : 'Google OAuth Client ID dihapus.', 'success');
-    refreshSyncStatus();
-  });
-  $('#btn-save-auth-relay')?.addEventListener('click', () => {
-    const val = $('#db-auth-relay-url')?.value.trim() || '';
-    if (val && !/^https?:\/\//i.test(val)) {
-      showAlert('URL Relay harus diawali https:// atau http://', 'warning');
-      return;
-    }
-    setAuthRelayUrl(val);
-    showAlert(val ? 'Token Refresh Relay URL disimpan.' : 'Token Refresh Relay URL dihapus.', 'success');
-    refreshSyncStatus();
-  });
+  $('#btn-save-auth-relay')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const val = ($('#db-auth-relay-url')?.value.trim() || '').replace(/\/+$/, '');
+        if (val && !/^https?:\/\//i.test(val)) {
+          showAlert('URL MCP Server harus diawali https:// atau http://', 'warning');
+          return;
+        }
+        setAuthRelayUrl(val);
+        if (!val) {
+          const prevClientId = getGoogleClientId();
+          setGoogleClientId('');
+          if (prevClientId && prevClientId !== getGoogleClientId() && gdrive.isSignedIn()) {
+            gdrive.signOut();
+          }
+          showAlert('URL MCP Server dihapus. Kembali menggunakan konfigurasi bawaan.', 'info');
+          refreshSyncStatus();
+          return;
+        }
+
+        let syncedClientId = '';
+        try {
+          const resp = await fetch(`${val}/web-auth/config`, {
+            signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined
+          });
+          if (resp.ok) {
+            const cfg = await resp.json().catch(() => null);
+            syncedClientId = String(cfg?.googleClientId || '').trim();
+          }
+        } catch {
+          // Optional endpoint: ignore if custom server doesn't expose /web-auth/config
+        }
+        if (syncedClientId) {
+          const prevClientId = getGoogleClientId();
+          setGoogleClientId(syncedClientId);
+          if (prevClientId && prevClientId !== syncedClientId && gdrive.isSignedIn()) {
+            gdrive.signOut();
+          }
+          showAlert('MCP Server terhubung & Google Client ID otomatis disinkronkan.', 'success');
+        } else {
+          showAlert('URL MCP Server disimpan.', 'success');
+        }
+        refreshSyncStatus();
+      },
+      'Gagal menyimpan URL MCP Server'
+    )
+  );
   $('#btn-drive-signin')?.addEventListener('click', (e) =>
     runAction(
       e.currentTarget,

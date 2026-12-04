@@ -544,18 +544,23 @@ async function renderDashboardSummarySheet(body, signal) {
 function renderOnboardingSheet(body, signal) {
   const fsSupported = isFileSystemAccessSupported();
   const dirSupported = isDirectoryPickerSupported();
+  const hasGoogleConfig = gdrive.isConfigured();
 
   body.innerHTML = /*html*/ `
     <h5 class="onboard-title mb-0 text-center">Selamat Datang</h5>
     <p class="small onboard-muted text-center mb-2">Pilih penyimpanan</p>
 
     <div class="w-100 d-flex flex-column gap-2" style="max-width: 360px;">
-      <button type="button" id="btn-onboard-google" class="btn onboard-btn-primary w-100 rounded-3 py-3 fw-semibold">
-        <i class="fab fa-google me-2"></i>Dengan Google
-      </button>
+      ${
+        hasGoogleConfig
+          ? /*html*/ `<button type="button" id="btn-onboard-google" class="btn onboard-btn-primary w-100 rounded-3 py-3 fw-semibold">
+        <i class="fab fa-google me-2" aria-hidden="true"></i>Dengan Google
+      </button>`
+          : ''
+      }
 
-      <button type="button" id="btn-onboard-new" class="btn onboard-btn-outline w-100 rounded-3 py-3 fw-semibold">
-        <i class="fas fa-bolt me-2"></i>Simpan di Browser
+      <button type="button" id="btn-onboard-new" class="btn ${hasGoogleConfig ? 'onboard-btn-outline' : 'onboard-btn-primary'} w-100 rounded-3 py-3 fw-semibold">
+        <i class="fas fa-bolt me-2" aria-hidden="true"></i>Simpan di Browser
       </button>
 
       <div class="text-center small onboard-muted mt-1">

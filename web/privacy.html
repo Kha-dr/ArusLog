@@ -214,7 +214,15 @@
               Komponen <code>mcp-server</code> bersifat <strong>stateless</strong>: server hanya meneruskan permintaan
               terotorisasi antara klien AI (seperti Claude atau Gemini) dan Google Drive <code>appDataFolder</code> Anda
               di memori sementara selama permintaan berlangsung, tanpa menyimpan token OAuth ataupun salinan basis data
-              di disk server.
+              di disk server. Untuk penggunaan pribadi, Anda dapat melakukan <em>self-host</em> <code>mcp-server</code>
+              sendiri melalui panduan di
+              <a
+                href="https://github.com/kha-dr/Uangku/blob/main/mcp-server/README.md"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: var(--primary-color)"
+                >repositori ArusLog (mcp-server/README.md)</a
+              >, lalu menautkan URL-nya di menu <strong>Pengaturan</strong>.
             </p>
           </section>
 
@@ -225,7 +233,7 @@
             </h2>
             <p class="small mb-0 lh-base">
               Anda memegang kendali penuh atas data Anda. Anda dapat mengekspor cadangan <code>.sqlite</code> atau CSV
-              kapan saja dari menu <strong>Pengaturan</strong>, menghapus penyimpanan browser lokal, atau mencabut akses
+              kapan saja dari menu <strong>Pengaturan</strong>, menghapus penyimpanan browser lokal, mencabut akses
               Google Drive melalui halaman
               <a
                 href="https://myaccount.google.com/permissions"
@@ -233,7 +241,15 @@
                 rel="noopener noreferrer"
                 style="color: var(--primary-color)"
                 >Google Account Permissions</a
-              >.
+              >, atau menghapus data tersembunyi (<code>appDataFolder</code>) di
+              <a
+                href="https://drive.google.com/drive/settings"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: var(--primary-color)"
+                >Pengaturan Google Drive</a
+              >
+              (<em>Manage apps &rarr; Options &rarr; Delete hidden app data</em>).
             </p>
           </section>
         </div>
