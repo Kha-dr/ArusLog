@@ -29,6 +29,13 @@ export function setSqlWasmModule(mod: WebAssembly.Module): void {
 
 export function getSqlJs(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
+    // sql.js >=1.13 (newer Emscripten) treats any runtime exposing WorkerGlobalScope as a
+    // web worker and reads self.location.href to find its script directory. Cloudflare
+    // Workers expose WorkerGlobalScope but no `location`, so init throws
+    // "Cannot read properties of undefined (reading 'href')". The value is unused because
+    // we supply the wasm module ourselves.
+    const g = globalThis as { location?: { href: string } };
+    if (!g.location) g.location = { href: 'https://worker.invalid/' };
     if (wasmModule) {
       const mod = wasmModule;
       sqlPromise = initSqlJs({
