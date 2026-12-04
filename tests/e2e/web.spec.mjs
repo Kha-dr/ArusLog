@@ -94,9 +94,9 @@ test.describe('ArusLog Web PWA E2E', () => {
 
     // 7. Setting: verify route, sections, and dark mode toggle
     await page.goto('/#/setting');
-    await expect(page.locator('h4')).toContainText('Setting');
+    await expect(page.locator('h1')).toContainText('Pengaturan');
     await expect(page.locator('#btn-drive-signin')).toBeVisible();
-    await expect(page.locator('#btn-download-csv')).toBeVisible();
+    await expect(page.locator('#btn-copy-ai-prompt')).toBeVisible();
     await expect(page.locator('#btn-download-sqlite')).toBeVisible();
     await page.locator('.db-details summary').click();
     await expect(page.locator('#btn-drive-compact')).toBeVisible();
