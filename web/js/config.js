@@ -27,7 +27,7 @@ export const GOOGLE_DRIVE_SCOPE =
 
 export const DEFAULT_GOOGLE_CLIENT_ID =
   '717721539852-1tb1neckm8al982i7hr6tf5jr17rh72d.apps.googleusercontent.com';
-export const DEFAULT_AUTH_RELAY_URL = 'https://arl.khadr.dev';
+export const DEFAULT_AUTH_RELAY_URL = '';
 
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'aruslog_google_client_id';
 const AUTH_RELAY_URL_STORAGE_KEY = 'aruslog_auth_relay_url';
