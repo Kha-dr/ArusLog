@@ -284,8 +284,19 @@ function applyProgress(p) {
     navbar.dataset.sheetOpen = pClamped < 0.65 ? 'true' : 'false';
     navbar.classList.toggle('is-hero-morphing', showHero && pClamped < 0.995);
   }
+  const isSheetCollapsed = pClamped >= 0.65;
   if (body) {
-    body.setAttribute('aria-hidden', pClamped >= 0.65 ? 'true' : 'false');
+    body.setAttribute('aria-hidden', isSheetCollapsed ? 'true' : 'false');
+    body.inert = isSheetCollapsed;
+  }
+  const appView = document.getElementById('app-view');
+  if (appView) {
+    appView.inert = !isSheetCollapsed;
+    if (!isSheetCollapsed) {
+      appView.setAttribute('aria-hidden', 'true');
+    } else {
+      appView.removeAttribute('aria-hidden');
+    }
   }
 
   backdrop.classList.toggle('is-active', pClamped < 0.98);

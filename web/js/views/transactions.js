@@ -408,7 +408,7 @@ export async function mount(container, params = new URLSearchParams()) {
             <i class="fas fa-eye"></i>
           </button>
         </div>
-        <h3 class="saldo" id="text-saldo">Rp 0</h3>
+        <h1 class="h3 saldo" id="text-saldo">Rp 0</h1>
         <hr>
         <a href="#/rekening" id="saldo-rekening-link">
           <span id="saldo-rekening-label">Semua Rekening</span>
@@ -458,7 +458,7 @@ export async function mount(container, params = new URLSearchParams()) {
           <div class="col-12 col-md-6" id="chart-cashflow-col">
             <div class="card rounded-4 h-100 overflow-hidden">
               <div class="card-body">
-                <h6 class="text-center card-title">Tren Cashflow</h6>
+                <h2 class="h6 text-center card-title">Tren Cashflow</h2>
                 <div id="arusKasChart" style="min-height: 425px;"></div>
               </div>
             </div>
@@ -466,7 +466,7 @@ export async function mount(container, params = new URLSearchParams()) {
           <div class="col-12 col-md-6" id="chart-treemap-col">
             <div class="card rounded-4 h-100 overflow-hidden">
               <div class="card-body">
-                <h6 class="text-center card-title">Alur Cashflow</h6>
+                <h2 class="h6 text-center card-title">Alur Cashflow</h2>
                 <div id="treemapChart" style="min-height: 425px;"></div>
               </div>
             </div>

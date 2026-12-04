@@ -41,7 +41,7 @@ function renderErrorCard(container, message) {
           <div class="text-danger mb-3">
             <i class="fas fa-exclamation-circle fa-3x"></i>
           </div>
-          <h4 class="card-title fw-bold mb-3">Gagal</h4>
+          <h1 class="h4 card-title fw-bold mb-3">Gagal</h1>
           <div class="alert alert-danger py-2 px-3 small mb-3 text-start">
             <i class="fas fa-exclamation-triangle me-1"></i> ${escapeHtml(message)}
           </div>
@@ -82,7 +82,7 @@ export async function mount(container, params = new URLSearchParams()) {
             <div class="text-primary mb-3">
               <i class="fas fa-file-upload fa-3x"></i>
             </div>
-            <h4 class="card-title fw-bold mb-2">Unggah Lampiran</h4>
+            <h1 class="h4 card-title fw-bold mb-2">Unggah Lampiran</h1>
             <p class="text-secondary small mb-4">Transaksi #${escapeHtml(formattedId)} &bull; ${escapeHtml(tx.barang || '')}</p>
 
             <div id="upload-alert" class="alert alert-danger py-2 px-3 small mb-3 text-start d-none"></div>
@@ -100,7 +100,7 @@ export async function mount(container, params = new URLSearchParams()) {
             <div class="text-success mb-3">
               <i class="fas fa-check-circle fa-3x"></i>
             </div>
-            <h4 class="card-title fw-bold mb-3">Upload Berhasil!</h4>
+            <h1 class="h4 card-title fw-bold mb-3">Upload Berhasil!</h1>
             <div class="alert alert-success py-2 px-3 small mb-3 text-start">
               <i class="fas fa-info-circle me-1"></i> Lampiran tersimpan untuk Transaksi #${escapeHtml(formattedId)}.
             </div>
