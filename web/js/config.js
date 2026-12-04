@@ -25,8 +25,9 @@ export const JENIS_UANG = ['Uang Hijau', 'Uang Biru', 'Uang Merah'];
 export const GOOGLE_DRIVE_SCOPE =
   'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
-export const DEFAULT_GOOGLE_CLIENT_ID = '';
-export const DEFAULT_AUTH_RELAY_URL = '';
+export const DEFAULT_GOOGLE_CLIENT_ID =
+  '717721539852-1tb1neckm8al982i7hr6tf5jr17rh72d.apps.googleusercontent.com';
+export const DEFAULT_AUTH_RELAY_URL = 'https://arl.khadr.dev';
 
 const GOOGLE_CLIENT_ID_STORAGE_KEY = 'aruslog_google_client_id';
 const AUTH_RELAY_URL_STORAGE_KEY = 'aruslog_auth_relay_url';
