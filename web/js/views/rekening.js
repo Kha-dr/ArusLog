@@ -170,7 +170,7 @@ function renderSummarySection(summary, jenisRows) {
   }).join('');
 }
 
-async function renderCashFlowChart() {
+async function renderCashFlowChart(prefetched = null) {
   const chartContainer = rootContainer?.querySelector('#arusRekeningChart');
   if (!chartContainer) return;
 
@@ -179,10 +179,12 @@ async function renderCashFlowChart() {
     return;
   }
 
-  const [allFlowRows, perAccountRows] = await Promise.all([
-    rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
-    rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
-  ]);
+  const [allFlowRows, perAccountRows] = prefetched
+    ? [prefetched.allFlowRows, prefetched.perAccountRows]
+    : await Promise.all([
+        rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
+        rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
+      ]);
 
   if (!isMounted) return;
   destroyChart();
@@ -389,10 +391,12 @@ async function refreshData() {
   if (!isMounted || !rootContainer) return;
 
   try {
-    const [summary, jenisRows, accounts] = await Promise.all([
+    const [summary, jenisRows, accounts, allFlowRows, perAccountRows] = await Promise.all([
       rekeningModel.getSaldoSummary(),
       rekeningModel.getSaldoByJenisUang(),
-      rekeningModel.getAll()
+      rekeningModel.getAll(),
+      rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
+      rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
     ]);
 
     if (!isMounted) return;
@@ -400,7 +404,7 @@ async function refreshData() {
     accountsCache = accounts || [];
     renderSummarySection(summary, jenisRows);
     applyRekeningTableFilter();
-    await renderCashFlowChart();
+    await renderCashFlowChart({ allFlowRows, perAccountRows });
   } catch (err) {
     console.error('Failed loading rekening view:', err);
     showAlert(`Gagal memuat data rekening: ${err.message || err}`, 'danger');

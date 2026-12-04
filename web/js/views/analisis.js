@@ -1552,7 +1552,11 @@ export async function mount(container, _params) {
   initDatePicker();
   bindDynamicChartEvents(signal);
 
-  await ensureSlimSelect().catch(() => false);
+  const [, ,] = await Promise.all([
+    ensureSlimSelect().catch(() => false),
+    loadPresets(),
+    refreshData()
+  ]);
   if (!isMounted || signal.aborted) return;
   const presetSelectEl = container.querySelector('#preset-select');
   if (presetSelectEl && window.SlimSelect) {
@@ -1586,8 +1590,6 @@ export async function mount(container, _params) {
       if (isMounted) csvBtn.disabled = false;
     }
   }, { signal });
-  await loadPresets();
-  if (!isMounted || signal.aborted) return;
   refreshPresetSelect();
   renderLog();
   registerWebMCPAnalytics();
@@ -1603,8 +1605,6 @@ export async function mount(container, _params) {
     },
     { signal }
   );
-
-  await refreshData();
 }
 
 export function unmount() {

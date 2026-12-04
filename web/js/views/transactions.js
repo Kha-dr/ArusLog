@@ -1181,13 +1181,47 @@ export async function mount(container, params = new URLSearchParams()) {
     if (signal.aborted) return;
 
     try {
-      const accounts = await rekeningModel.getAll();
+      let accounts;
+      let rows;
+      let cashFlowRows;
+      let hartaSaldoRow;
+      let isHartaAccount = false;
+
+      if (!filterRekeningId) {
+        [accounts, rows, cashFlowRows] = await Promise.all([
+          rekeningModel.getAll(),
+          transaksiModel.filter({ startDate, endDate, limit: 500 }),
+          transaksiModel.cashFlowGraph(startDate, endDate)
+        ]);
+        hartaSaldoRow = null;
+      } else {
+        accounts = await rekeningModel.getAll();
+        if (signal.aborted) return;
+
+        const targetAcc = (accounts || []).find((a) => String(a.id) === String(filterRekeningId));
+        isHartaAccount = Boolean(targetAcc?.harta);
+        const effStart = isHartaAccount ? undefined : startDate;
+        const effEnd = isHartaAccount ? undefined : endDate;
+
+        [rows, cashFlowRows, hartaSaldoRow] = await Promise.all([
+          transaksiModel.filter({
+            startDate: effStart,
+            endDate: effEnd,
+            rekening: filterRekeningId,
+            limit: 500
+          }),
+          isHartaAccount
+            ? Promise.resolve([])
+            : transaksiModel.rekeningCashFlowGraph(startDate, endDate, filterRekeningId),
+          isHartaAccount ? rekeningModel.getSaldoHarta(filterRekeningId) : Promise.resolve(null)
+        ]);
+      }
+
       if (signal.aborted) return;
 
       const selectedAccount = filterRekeningId
         ? (accounts || []).find((a) => String(a.id) === String(filterRekeningId))
         : null;
-      const isHartaAccount = Boolean(selectedAccount?.harta);
 
       const dateRangeCol = container.querySelector('#date-range-col');
       const chartCashflowCol = container.querySelector('#chart-cashflow-col');
@@ -1195,26 +1229,6 @@ export async function mount(container, params = new URLSearchParams()) {
       if (dateRangeCol) dateRangeCol.classList.toggle('d-none', isHartaAccount);
       if (chartCashflowCol) chartCashflowCol.classList.toggle('d-none', isHartaAccount);
       if (chartTreemapCol) chartTreemapCol.classList.toggle('d-none', isHartaAccount);
-
-      const effStart = isHartaAccount ? undefined : startDate;
-      const effEnd = isHartaAccount ? undefined : endDate;
-
-      const [rows, cashFlowRows, hartaSaldoRow] = await Promise.all([
-        transaksiModel.filter({
-          startDate: effStart,
-          endDate: effEnd,
-          rekening: filterRekeningId || undefined,
-          limit: 500
-        }),
-        isHartaAccount
-          ? Promise.resolve([])
-          : filterRekeningId
-            ? transaksiModel.rekeningCashFlowGraph(startDate, endDate, filterRekeningId)
-            : transaksiModel.cashFlowGraph(startDate, endDate),
-        isHartaAccount ? rekeningModel.getSaldoHarta(filterRekeningId) : Promise.resolve(null)
-      ]);
-
-      if (signal.aborted) return;
 
       if (saldoLabelEl) {
         saldoLabelEl.textContent = selectedAccount ? selectedAccount.nama : 'Semua Rekening';
