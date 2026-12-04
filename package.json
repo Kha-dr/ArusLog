@@ -1,0 +1,12 @@
+{
+  "name": "aruslog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:mcp": "npm --prefix mcp-server test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
+}
