@@ -2,9 +2,9 @@ name: CI & E2E Tests
 
 on:
   push:
-    branches: ["main", "v2"]
+    branches: ["main", "development"]
   pull_request:
-    branches: ["main", "v2"]
+    branches: ["main", "development"]
   workflow_dispatch:
 
 jobs:
