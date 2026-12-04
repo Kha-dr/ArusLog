@@ -7,7 +7,7 @@ export const APP_CONFIG = {
   name: 'ArusLog',
   repo: 'https://github.com/Kha-dr/ArusLog',
   repoSlug: 'Kha-dr/ArusLog',
-  appUrl: 'https://aruslog.khadr.dev',
+  appUrl: 'https://arl.khadr.dev',
   datatable: {
     pageLength: DATATABLE_PAGE_LENGTH,
     lengthMenu: DATATABLE_LENGTH_MENU

@@ -3,9 +3,9 @@
 > ArusLog adalah aplikasi PWA (Progressive Web App) pencatat transaksi keuangan pribadi, kas, rekening, aset, utang, dan analisis cashflow berbasis SQLite lokal di perangkat pengguna, dengan sinkronisasi opsional ke Google Drive (`appDataFolder`) serta integrasi WebMCP & Remote MCP Server.
 
 ## Halaman Utama
-- [Aplikasi Web ArusLog](https://aruslog.khadr.dev/): Aplikasi SPA untuk mencatat transaksi, mengelola rekening/aset/utang/wishlist, melihat grafik cashflow, dan analisis keuangan.
-- [Kebijakan Privasi](https://aruslog.khadr.dev/privacy.html): Penjelasan penyimpanan data lokal (IndexedDB / File System Access API), sinkronisasi Google Drive `appDataFolder`, serta integrasi MCP.
-- [Sitemap](https://aruslog.khadr.dev/sitemap.xml): Daftar URL publik ArusLog.
+- [Aplikasi Web ArusLog](https://arl.khadr.dev/): Aplikasi SPA untuk mencatat transaksi, mengelola rekening/aset/utang/wishlist, melihat grafik cashflow, dan analisis keuangan.
+- [Kebijakan Privasi](https://arl.khadr.dev/privacy.html): Penjelasan penyimpanan data lokal (IndexedDB / File System Access API), sinkronisasi Google Drive `appDataFolder`, serta integrasi MCP.
+- [Sitemap](https://arl.khadr.dev/sitemap.xml): Daftar URL publik ArusLog.
 
 ## Integrasi AI & MCP
 - **WebMCP (Browser-native):** Halaman utama mendaftarkan tool `document.modelContext` / `window.webmcp` untuk mencatat, mencari, dan memperbarui transaksi, rekening, kelompok, harta, wishlist, serta grafik analisis dinamis.

@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /js/
 
-Sitemap: https://aruslog.khadr.dev/sitemap.xml
+Sitemap: https://arl.khadr.dev/sitemap.xml
