@@ -1,30 +1,31 @@
 <!doctype html>
 <html lang="id" translate="no" class="notranslate">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="google" content="notranslate" />
-    <meta name="robots" content="index, follow" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="referrer" content="no-referrer-when-downgrade" />
-    <meta name="theme-color" id="meta-theme-color" content="#04a5e5" />
-    <meta name="msapplication-TileColor" content="#04a5e5" />
-    <meta name="msapplication-TileImage" content="./assets/icon/ms-icon-144x144.png" />
 
-    <title>ArusLog - Catatan Cashflow</title>
-    <meta name="description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda." />
-    <link rel="canonical" href="https://arl.khadr.dev/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="id_ID" />
-    <meta property="og:site_name" content="ArusLog" />
-    <meta property="og:title" content="ArusLog - Catatan Cashflow" />
-    <meta property="og:description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda." />
-    <meta property="og:url" content="https://arl.khadr.dev/" />
-    <meta property="og:image" content="https://arl.khadr.dev/assets/img/banner.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ArusLog - Catatan Cashflow" />
-    <meta name="twitter:description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda." />
-    <meta name="twitter:image" content="https://arl.khadr.dev/assets/img/banner.png" />
-    <script type="application/ld+json">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="robots" content="index, follow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer-when-downgrade" />
+  <meta name="theme-color" id="meta-theme-color" content="#04a5e5" />
+  <meta name="msapplication-TileColor" content="#04a5e5" />
+  <meta name="msapplication-TileImage" content="./assets/icon/ms-icon-144x144.png" />
+
+  <title>ArusLog - Catatan Cashflow</title>
+  <meta name="description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda." />
+  <link rel="canonical" href="https://arl.khadr.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="id_ID" />
+  <meta property="og:site_name" content="ArusLog" />
+  <meta property="og:title" content="ArusLog - Catatan Cashflow" />
+  <meta property="og:description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda." />
+  <meta property="og:url" content="https://arl.khadr.dev/" />
+  <meta property="og:image" content="https://arl.khadr.dev/assets/img/banner.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ArusLog - Catatan Cashflow" />
+  <meta name="twitter:description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda." />
+  <meta name="twitter:image" content="https://arl.khadr.dev/assets/img/banner.png" />
+  <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
@@ -41,483 +42,432 @@
         }
       }
     </script>
-    <script>
-      (function () {
-        var saved = localStorage.getItem('aruslog_theme');
-        var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
-      })();
-    </script>
+  <script>
+    (function () {
+      var saved = localStorage.getItem('aruslog_theme');
+      var dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
 
-    <link href="./favicon.ico" rel="shortcut icon" />
-    <link href="./assets/img/icon.svg" rel="icon" type="image/svg+xml" />
-    <link rel="manifest" href="./manifest.json" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
-    <link rel="preconnect" href="https://cdn.datatables.net" crossorigin />
-    <link rel="preconnect" href="https://unpkg.com" crossorigin />
-    <link rel="apple-touch-icon" sizes="57x57" href="./assets/icon/apple-icon-57x57.png" />
-    <link rel="apple-touch-icon" sizes="60x60" href="./assets/icon/apple-icon-60x60.png" />
-    <link rel="apple-touch-icon" sizes="72x72" href="./assets/icon/apple-icon-72x72.png" />
-    <link rel="apple-touch-icon" sizes="76x76" href="./assets/icon/apple-icon-76x76.png" />
-    <link rel="apple-touch-icon" sizes="114x114" href="./assets/icon/apple-icon-114x114.png" />
-    <link rel="apple-touch-icon" sizes="120x120" href="./assets/icon/apple-icon-120x120.png" />
-    <link rel="apple-touch-icon" sizes="144x144" href="./assets/icon/apple-icon-144x144.png" />
-    <link rel="apple-touch-icon" sizes="152x152" href="./assets/icon/apple-icon-152x152.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon/apple-icon-180x180.png" />
+  <link href="./favicon.ico" rel="shortcut icon" />
+  <link href="./assets/img/icon.svg" rel="icon" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.datatables.net" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="apple-touch-icon" sizes="57x57" href="./assets/icon/apple-icon-57x57.png" />
+  <link rel="apple-touch-icon" sizes="60x60" href="./assets/icon/apple-icon-60x60.png" />
+  <link rel="apple-touch-icon" sizes="72x72" href="./assets/icon/apple-icon-72x72.png" />
+  <link rel="apple-touch-icon" sizes="76x76" href="./assets/icon/apple-icon-76x76.png" />
+  <link rel="apple-touch-icon" sizes="114x114" href="./assets/icon/apple-icon-114x114.png" />
+  <link rel="apple-touch-icon" sizes="120x120" href="./assets/icon/apple-icon-120x120.png" />
+  <link rel="apple-touch-icon" sizes="144x144" href="./assets/icon/apple-icon-144x144.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="./assets/icon/apple-icon-152x152.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon/apple-icon-180x180.png" />
 
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
-      crossorigin="anonymous"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
-      integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg=="
-      crossorigin="anonymous"
-    />
-    <link rel="stylesheet" type="text/css" href="./assets/css/style.css" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
+    integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg=="
+    crossorigin="anonymous" />
+  <link rel="stylesheet" type="text/css" href="./assets/css/style.css" />
 
-    <style>
-      .app-header {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-      }
+  <style>
+    .app-header {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
 
-      nav.container-full {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        z-index: 1030;
-        pointer-events: none;
-      }
+    nav.container-full {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1030;
+      pointer-events: none;
+    }
 
-      nav.container-full .col {
-        pointer-events: none;
-      }
+    nav.container-full .col {
+      pointer-events: none;
+    }
 
-      nav.container-full .nav-container {
-        position: relative;
-        pointer-events: auto;
-      }
+    nav.container-full .nav-container {
+      position: relative;
+      pointer-events: auto;
+    }
 
-      nav.container-full .navbar {
-        --nav-min-height: 6rem;
-        --sheet-expanded-h: clamp(310px, 46dvh, 365px);
-        --sheet-p: 0;
-        --nav-background-color: #027bb8;
-        --nav-box-shadow: 0px -2px 6px 5px color-mix(in srgb, var(--shadow-color, var(--black-color)) 25%, transparent);
-        box-shadow: var(--nav-box-shadow);
-        -webkit-box-shadow: var(--nav-box-shadow);
-        -moz-box-shadow: var(--nav-box-shadow);
-        background: var(--nav-background-color);
-        border-radius: calc(4rem + 2rem * var(--sheet-p, 1)) calc(4rem + 2rem * var(--sheet-p, 1)) 0 0;
-        min-height: var(--nav-min-height) !important;
-        height: calc(var(--sheet-expanded-h) - (var(--sheet-expanded-h) - var(--nav-min-height)) * var(--sheet-p, 1));
-        transform: translateY(var(--sheet-overdrag-y, 0px));
-        z-index: 999;
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        padding: 0;
-        overflow: visible;
-      }
+    nav.container-full .navbar {
+      --nav-min-height: 6rem;
+      --sheet-expanded-h: clamp(310px, 46dvh, 365px);
+      --sheet-p: 0;
+      --nav-background-color: #027bb8;
+      --nav-box-shadow: 0px -2px 6px 5px color-mix(in srgb, var(--shadow-color, var(--black-color)) 25%, transparent);
+      box-shadow: var(--nav-box-shadow);
+      -webkit-box-shadow: var(--nav-box-shadow);
+      -moz-box-shadow: var(--nav-box-shadow);
+      background: var(--nav-background-color);
+      border-radius: calc(4rem + 2rem * var(--sheet-p, 1)) calc(4rem + 2rem * var(--sheet-p, 1)) 0 0;
+      min-height: var(--nav-min-height) !important;
+      height: calc(var(--sheet-expanded-h) - (var(--sheet-expanded-h) - var(--nav-min-height)) * var(--sheet-p, 1));
+      transform: translateY(var(--sheet-overdrag-y, 0px));
+      z-index: 999;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 0;
+      overflow: visible;
+    }
 
-      nav.container-full .navbar.is-animating {
-        transition:
-          height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-          border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-      }
+    nav.container-full .navbar.is-animating {
+      transition:
+        height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
 
-      nav.container-full .navbar-bar-items {
-        display: flex;
-        padding-inline: 2rem;
-        justify-content: space-evenly;
-        flex-wrap: nowrap;
-        flex-direction: row;
-        align-items: center;
-        width: 100%;
-        min-height: var(--nav-min-height);
-        opacity: var(--nav-items-opacity, 0);
-        transform: scale(var(--nav-items-scale, 1));
-        transform-origin: center center;
-        pointer-events: auto;
-      }
+    nav.container-full .navbar-bar-items {
+      display: flex;
+      padding-inline: 2rem;
+      justify-content: space-evenly;
+      flex-wrap: nowrap;
+      flex-direction: row;
+      align-items: center;
+      width: 100%;
+      min-height: var(--nav-min-height);
+      opacity: var(--nav-items-opacity, 0);
+      transform: scale(var(--nav-items-scale, 1));
+      transform-origin: center center;
+      pointer-events: auto;
+    }
 
-      nav.container-full .navbar[data-sheet-open='true'] .navbar-bar-items {
-        pointer-events: none;
-      }
+    nav.container-full .navbar[data-sheet-open='true'] .navbar-bar-items {
+      pointer-events: none;
+    }
 
-      nav.container-full .navbar .nav-link {
-        flex: 1 1 0;
-        font-weight: 900;
-        border: none;
-        font-size: 1.5em;
-        color: #fbfbfb !important;
-        position: relative;
-        transition: all 0.2s;
-        background: transparent;
-      }
+    nav.container-full .navbar .nav-link {
+      flex: 1 1 0;
+      font-weight: 900;
+      border: none;
+      font-size: 1.5em;
+      color: #fbfbfb !important;
+      position: relative;
+      transition: all 0.2s;
+      background: transparent;
+    }
 
-      nav.container-full .navbar .nav-link,
-      nav.container-full .navbar .nav-link .special {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        flex-direction: column;
-      }
+    nav.container-full .navbar .nav-link,
+    nav.container-full .navbar .nav-link .special {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
 
-      nav.container-full .navbar .nav-link .special {
-        color: inherit;
-        font-size: 1.5em;
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -85%);
-        padding: 0.55em;
-        border-radius: 50%;
-        background-color: var(--bg-color);
-        box-shadow: var(--nav-box-shadow);
-        border: 0.25rem solid var(--primary-color);
-        transition: all 0.1s;
-      }
+    nav.container-full .navbar .nav-link .special {
+      color: inherit;
+      font-size: 1.5em;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -85%);
+      /* Fixed square box: icon + label is taller than wide, so padding alone made an oval. */
+      width: 2.9em;
+      height: 2.9em;
+      padding: 0;
+      border-radius: 50%;
+      background-color: var(--bg-color);
+      box-shadow: var(--nav-box-shadow);
+      border: 0.25rem solid var(--primary-color);
+      transition: all 0.1s;
+    }
 
-      nav.container-full .navbar .nav-link .special:focus,
-      nav.container-full .navbar .nav-link .special:active,
-      nav.container-full .navbar .nav-link .special:hover {
-        font-size: 1.52em;
-      }
+    nav.container-full .navbar .nav-link .special:focus,
+    nav.container-full .navbar .nav-link .special:active,
+    nav.container-full .navbar .nav-link .special:hover {
+      font-size: 1.52em;
+    }
 
-      nav.container-full .navbar .nav-link .special.my-tooltip::after {
-        font-size: 0.3em;
-        font-weight: 700;
-        top: 65%;
-      }
+    #nav-record-btn .nav-record-sync-icon {
+      display: none;
+      width: 1.35em;
+      height: 1.35em;
+      line-height: 1.35em;
+      text-align: center;
+      color: var(--green-color);
+    }
 
-      nav.container-full .navbar .nav-link:focus,
-      nav.container-full .navbar .nav-link:active,
-      nav.container-full .navbar .nav-link:hover {
-        font-size: 1.7em;
-      }
+    nav.container-full .navbar .nav-link #nav-record-btn.needs-sync {
+      border-color: var(--green-color);
+    }
 
-      nav.container-full .navbar-collapse {
-        box-shadow: 0px -5px 4px 3px color-mix(in srgb, var(--shadow-color, var(--black-color)) 25%, transparent);
-        border-radius: 4rem 4rem 0 0;
-        bottom: 0;
-        left: 0;
-        padding-top: 2vh;
-        position: absolute;
-        width: 100%;
-        background: var(--white-color);
-        opacity: 0;
-        transform: translateY(14px);
-        transition:
-          opacity 0.18s ease,
-          transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-      }
+    #nav-record-btn.needs-sync img {
+      display: none !important;
+    }
 
-      nav.container-full .navbar-collapse.collapsing {
-        transition:
-          height 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-          opacity 0.18s ease,
-          transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
-      }
+    #nav-record-btn.needs-sync .nav-record-sync-icon {
+      display: block;
+    }
 
-      nav.container-full .navbar-collapse.show,
-      nav.container-full:has([data-bs-target='#navbarSupportedContent'][aria-expanded='true']) .navbar-collapse {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    #nav-record-btn.needs-sync::after {
+      white-space: nowrap;
+    }
 
-      nav.container-full .navbar-collapse .navbar-more .nav-link {
-        padding-block: 1rem;
-        padding-inline: 3rem;
-        color: var(--secondary-color);
-        font-weight: 500;
-      }
+    nav.container-full .navbar .nav-link .special.my-tooltip::after {
+      font-size: 0.3em;
+      font-weight: 700;
+      top: 65%;
+    }
 
-      nav.container-full .navbar-collapse .navbar-more .nav-link:hover,
-      nav.container-full .navbar-collapse .navbar-more .nav-link:active,
-      nav.container-full .navbar-collapse .navbar-more .nav-link:focus {
-        color: var(--primary-color);
-        font-weight: 700;
-        border-block: 5px solid;
-        border-image-source: linear-gradient(to left, transparent 20%, var(--primary-color) 50%, transparent 80%);
-        border-image-slice: 1;
-      }
+    nav.container-full .navbar .nav-link:focus,
+    nav.container-full .navbar .nav-link:active,
+    nav.container-full .navbar .nav-link:hover {
+      font-size: 1.7em;
+    }
 
-      nav.container-full::before {
-        content: '';
-        z-index: -1;
-        background: repeating-linear-gradient(
-          45deg,
+    nav.container-full .navbar-collapse {
+      box-shadow: 0px -5px 4px 3px color-mix(in srgb, var(--shadow-color, var(--black-color)) 25%, transparent);
+      border-radius: 4rem 4rem 0 0;
+      bottom: 0;
+      left: 0;
+      padding-top: 2vh;
+      position: absolute;
+      width: 100%;
+      background: var(--white-color);
+      opacity: 0;
+      transform: translateY(14px);
+      transition:
+        opacity 0.18s ease,
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    nav.container-full .navbar-collapse.collapsing {
+      transition:
+        height 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease,
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+
+    nav.container-full .navbar-collapse.show,
+    nav.container-full:has([data-bs-target='#navbarSupportedContent'][aria-expanded='true']) .navbar-collapse {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    nav.container-full .navbar-collapse .navbar-more .nav-link {
+      padding-block: 1rem;
+      padding-inline: 3rem;
+      color: var(--secondary-color);
+      font-weight: 500;
+    }
+
+    nav.container-full .navbar-collapse .navbar-more .nav-link:hover,
+    nav.container-full .navbar-collapse .navbar-more .nav-link:active,
+    nav.container-full .navbar-collapse .navbar-more .nav-link:focus {
+      color: var(--primary-color);
+      font-weight: 700;
+      border-block: 5px solid;
+      border-image-source: linear-gradient(to left, transparent 20%, var(--primary-color) 50%, transparent 80%);
+      border-image-slice: 1;
+    }
+
+    nav.container-full::before {
+      content: '';
+      z-index: -1;
+      background: repeating-linear-gradient(45deg,
           color-mix(in srgb, var(--shadow-color, var(--black-color)) 20%, transparent),
           color-mix(in srgb, var(--shadow-color, var(--black-color)) 20%, transparent) 1px,
           color-mix(in srgb, var(--shadow-color, var(--black-color)) 30%, transparent) 1px,
-          color-mix(in srgb, var(--shadow-color, var(--black-color)) 30%, transparent) 20px
-        );
-        backdrop-filter: blur(3px);
-        position: fixed;
-        inset: 0;
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-        transition:
-          opacity 0.18s ease,
-          visibility 0.18s ease;
-      }
+          color-mix(in srgb, var(--shadow-color, var(--black-color)) 30%, transparent) 20px);
+      backdrop-filter: blur(3px);
+      position: fixed;
+      inset: 0;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition:
+        opacity 0.18s ease,
+        visibility 0.18s ease;
+    }
 
-      nav.container-full:has([data-bs-target='#navbarSupportedContent'][aria-expanded='true'])::before {
-        opacity: 1;
-        visibility: visible;
-      }
+    nav.container-full:has([data-bs-target='#navbarSupportedContent'][aria-expanded='true'])::before {
+      opacity: 1;
+      visibility: visible;
+    }
 
-      body:has(.navbar-collapse.show) {
-        overflow-y: hidden;
-      }
+    body:has(.navbar-collapse.show) {
+      overflow-y: hidden;
+    }
 
-      body.onboard-initial header,
-      body.onboard-initial #pwa-install-banner,
-      body.onboard-initial #app-view {
-        visibility: hidden;
-        pointer-events: none;
-      }
-    </style>
-  </head>
+    body.onboard-initial header,
+    body.onboard-initial #pwa-install-banner,
+    body.onboard-initial #app-view {
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+</head>
 
-  <body>
-    <div class="loading-Page">
-      <div class="spinner-border" role="status">
-        <span class="visually-hidden">Loading...</span>
+<body>
+  <div class="loading-Page">
+    <div class="spinner-border" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+  </div>
+
+  <div id="toast-container">
+    <div id="toast-template" class="toast hide border" role="alert" aria-live="assertive" aria-atomic="true"
+      data-bs-delay="5000" data-bs-dismiss="toast">
+      <div class="toast-header">
+        <strong class="me-auto text-white">Pemberitahuan</strong>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+      <div class="toast-body">Pesan notifikasi</div>
+    </div>
+  </div>
+
+  <header class="container pt-3 pb-2">
+    <div class="app-header position-relative">
+      <div class="app-brand-lockup">
+        <img src="./assets/img/icon.svg" alt="ArusLog" class="app-brand-icon" />
+        <span class="app-brand-wordmark"><span>Arus</span><span
+            style="color: var(--primary-color); font-style: italic">Log</span></span>
       </div>
     </div>
+  </header>
 
-    <div id="toast-container">
-      <div
-        id="toast-template"
-        class="toast hide border"
-        role="alert"
-        aria-live="assertive"
-        aria-atomic="true"
-        data-bs-delay="5000"
-        data-bs-dismiss="toast"
-      >
-        <div class="toast-header">
-          <strong class="me-auto text-white">Pemberitahuan</strong>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-        <div class="toast-body">Pesan notifikasi</div>
+  <div id="pwa-install-banner" class="container d-none" style="max-width: 720px">
+    <div
+      class="card border-0 shadow-sm rounded-4 px-3 py-2 mb-2 d-flex flex-row align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2 min-w-0">
+        <img src="./assets/icon/android-icon-48x48.png" alt="ArusLog" width="28" height="28"
+          class="rounded-2 flex-shrink-0" />
+        <span class="small fw-semibold text-truncate">Pasang ArusLog</span>
       </div>
-    </div>
-
-    <header class="container pt-3 pb-2">
-      <div class="app-header position-relative">
-        <div class="app-brand-lockup">
-          <img src="./assets/img/icon.svg" alt="ArusLog" class="app-brand-icon" />
-          <span class="app-brand-wordmark"
-            ><span>Arus</span><span style="color: var(--primary-color); font-style: italic">Log</span></span
-          >
-        </div>
-        <button
-          id="btn-drive-reconnect"
-          type="button"
-          class="btn btn-sm rounded-pill d-none align-items-center gap-1 mt-1 px-3 py-1"
-          style="
-            font-size: 0.78rem;
-            background: color-mix(in srgb, var(--primary-color) 12%, transparent);
-            color: var(--primary-color);
-            border: 1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);
-          "
-          aria-label="Sinkronkan ulang Google Drive"
-        >
-          <i class="fas fa-rotate" aria-hidden="true"></i>
-          <span class="drive-reconnect-label">Sync Drive</span>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+        <button id="btn-pwa-install" type="button" class="btn btn-sm rounded-pill px-3 fw-semibold"
+          style="background-color: #027bb8; color: #fbfbfb; border: none; min-height: 36px">
+          Pasang
+        </button>
+        <button id="btn-pwa-install-dismiss" type="button"
+          class="btn btn-sm btn-link text-secondary p-1 text-decoration-none d-inline-flex align-items-center justify-content-center"
+          style="min-width: 44px; min-height: 44px" aria-label="Tutup banner">
+          <i class="fas fa-times" aria-hidden="true"></i>
         </button>
       </div>
-    </header>
-
-    <div id="pwa-install-banner" class="container d-none" style="max-width: 720px">
-      <div
-        class="card border-0 shadow-sm rounded-4 px-3 py-2 mb-2 d-flex flex-row align-items-center justify-content-between gap-2"
-      >
-        <div class="d-flex align-items-center gap-2 min-w-0">
-          <img
-            src="./assets/icon/android-icon-48x48.png"
-            alt="ArusLog"
-            width="28"
-            height="28"
-            class="rounded-2 flex-shrink-0"
-          />
-          <span class="small fw-semibold text-truncate">Pasang ArusLog di perangkat Anda</span>
-        </div>
-        <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <button
-            id="btn-pwa-install"
-            type="button"
-            class="btn btn-sm rounded-pill px-3 fw-semibold"
-            style="background-color: #027bb8; color: #fbfbfb; border: none; min-height: 36px"
-          >
-            Pasang
-          </button>
-          <button
-            id="btn-pwa-install-dismiss"
-            type="button"
-            class="btn btn-sm btn-link text-secondary p-1 text-decoration-none d-inline-flex align-items-center justify-content-center"
-            style="min-width: 44px; min-height: 44px"
-            aria-label="Tutup banner"
-          >
-            <i class="fas fa-times" aria-hidden="true"></i>
-          </button>
-        </div>
-      </div>
     </div>
+  </div>
 
-    <main id="app-view" class="pb-5">
-      <section class="container py-4 text-center" style="max-width: 540px">
-        <h1 class="h4 fw-bold mb-2">ArusLog &mdash; Catatan Keuangan &amp; Cashflow</h1>
-        <p class="small text-muted mb-2">
-          ArusLog adalah aplikasi web pencatat keuangan pribadi untuk mengelola pemasukan, pengeluaran, pindah buku,
-          rekening, aset, utang, dan analisis arus kas. Data disimpan lokal di perangkat (SQLite) dengan sinkronisasi
-          opsional ke folder khusus aplikasi Google Drive (<code>appDataFolder</code>).
-        </p>
-        <p class="small mb-0">
-          <a href="./privacy.html">Kebijakan Privasi</a> &middot;
-          <a href="https://github.com/Kha-dr/ArusLog" target="_blank" rel="noopener noreferrer">GitHub</a>
-        </p>
-      </section>
-    </main>
+  <main id="app-view" class="pb-5">
+    <section class="container py-4 text-center" style="max-width: 540px">
+      <h1 class="h4 fw-bold mb-2">ArusLog &mdash; Catatan Keuangan &amp; Cashflow</h1>
+      <p class="small text-muted mb-2">
+        ArusLog adalah aplikasi web pencatat keuangan pribadi untuk mengelola pemasukan, pengeluaran, pindah buku,
+        rekening, aset, utang, dan analisis arus kas. Data disimpan lokal di perangkat (SQLite) dengan sinkronisasi
+        opsional ke folder khusus aplikasi Google Drive (<code>appDataFolder</code>).
+      </p>
+      <p class="small mb-0">
+        <a href="./privacy.html">Kebijakan Privasi</a> &middot;
+        <a href="https://github.com/Kha-dr/ArusLog" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </p>
+    </section>
+  </main>
 
-    <div style="height: max(18dvh, 150px)"></div>
-    <nav class="container-full row">
-      <div class="col"></div>
-      <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xxl-3 p-0 nav-container" style="max-width: 440px">
-        <div class="collapse navbar-collapse" id="navbarSupportedContent">
-          <div class="navbar-more d-flex justify-content-around flex-column mb-3">
-            <div class="d-flex align-items-center justify-content-between gap-2" style="padding-right: 2.5rem">
-              <button
-                id="btn-google-auth"
-                type="button"
-                class="nav-link text-start border-0 bg-transparent d-flex align-items-center gap-2 flex-grow-1 min-w-0"
-                style="padding-right: 0.5rem"
-              >
-                <i class="fab fa-google" aria-hidden="true"></i><span>Masuk dengan Google</span>
-              </button>
-              <button
-                id="btn-theme-toggle"
-                type="button"
-                class="border-0 rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                style="
+  <div style="height: max(18dvh, 150px)"></div>
+  <nav class="container-full row">
+    <div class="col"></div>
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xxl-3 p-0 nav-container" style="max-width: 440px">
+      <div class="collapse navbar-collapse" id="navbarSupportedContent">
+        <div class="navbar-more d-flex justify-content-around flex-column mb-3">
+          <div class="d-flex align-items-center justify-content-between gap-2" style="padding-right: 2.5rem">
+            <button id="btn-google-auth" type="button"
+              class="nav-link text-start border-0 bg-transparent d-flex align-items-center gap-2 flex-grow-1 min-w-0"
+              style="padding-right: 0.5rem">
+              <i class="fab fa-google" aria-hidden="true"></i><span>Masuk dengan Google</span>
+            </button>
+            <button id="btn-theme-toggle" type="button"
+              class="border-0 rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+              style="
                   width: 44px;
                   height: 44px;
                   background: color-mix(in srgb, var(--primary-color) 16%, transparent);
                   color: var(--primary-color);
-                "
-                title="Mode Gelap"
-                aria-label="Mode Gelap"
-              >
-                <i class="fas fa-moon" aria-hidden="true"></i>
-              </button>
-            </div>
-            <hr style="border: 2px solid var(--white-color)" />
-            <a class="nav-link" href="#/rekening"
-              ><i class="fas fa-wallet" aria-hidden="true"></i>&nbsp;&nbsp; Rekening</a
-            >
-            <a class="nav-link" href="#/wishlist"
-              ><i class="fas fa-star" aria-hidden="true"></i>&nbsp;&nbsp; Wishlist</a
-            >
-            <a class="nav-link" href="#/analisis"
-              ><i class="fas fa-chart-line" aria-hidden="true"></i>&nbsp;&nbsp; Analisis</a
-            >
-            <a class="nav-link" href="#/setting"
-              ><i class="fas fa-cog" aria-hidden="true"></i>&nbsp;&nbsp; Pengaturan</a
-            >
-          </div>
-          <div style="height: 15dvh"></div>
-        </div>
-        <div class="navbar navbar-light" id="main-navbar" data-sheet-open="true">
-          <div
-            id="nav-sheet-handle"
-            class="nav-sheet-handle"
-            role="button"
-            tabindex="0"
-            aria-label="Tarik untuk membuka atau menutup panel"
-          >
-            <span class="nav-sheet-pill"></span>
-          </div>
-          <div id="nav-sheet-body" class="nav-sheet-body" aria-hidden="true"></div>
-          <div class="navbar-bar-items">
-            <a href="#/transactions" class="nav-link my-tooltip" data-tooltip="Dashboard" aria-label="Dashboard">
-              <i class="fas fa-chart-pie" aria-hidden="true"></i>
-            </a>
-            <div class="nav-link">
-              <a
-                href="#/record"
-                id="nav-record-btn"
-                class="special my-tooltip"
-                data-tooltip="Transaksi"
-                aria-label="Catat Transaksi"
-              >
-                <img src="./assets/img/icon.svg" alt="" style="width: 1.35em; height: 1.35em; display: block" />
-              </a>
-            </div>
-            <button
-              class="nav-link my-tooltip"
-              data-tooltip="Menu"
-              type="button"
-              data-bs-toggle="collapse"
-              data-bs-target="#navbarSupportedContent"
-              aria-controls="navbarSupportedContent"
-              aria-expanded="false"
-              aria-label="Menu"
-            >
-              <i class="fas fa-bars" aria-hidden="true"></i>
+                " title="Mode Gelap" aria-label="Mode Gelap">
+              <i class="fas fa-moon" aria-hidden="true"></i>
             </button>
           </div>
+          <hr style="border: 2px solid var(--white-color)" />
+          <a class="nav-link" href="#/rekening"><i class="fas fa-wallet" aria-hidden="true"></i>&nbsp;&nbsp;
+            Rekening</a>
+          <a class="nav-link" href="#/wishlist"><i class="fas fa-star" aria-hidden="true"></i>&nbsp;&nbsp; Wishlist</a>
+          <a class="nav-link" href="#/analisis"><i class="fas fa-chart-line" aria-hidden="true"></i>&nbsp;&nbsp;
+            Analisis</a>
+          <a class="nav-link" href="#/setting"><i class="fas fa-cog" aria-hidden="true"></i>&nbsp;&nbsp; Pengaturan</a>
+        </div>
+        <div style="height: 15dvh"></div>
+      </div>
+      <div class="navbar navbar-light" id="main-navbar" data-sheet-open="true">
+        <div id="nav-sheet-handle" class="nav-sheet-handle" role="button" tabindex="0"
+          aria-label="Tarik untuk membuka atau menutup panel">
+          <span class="nav-sheet-pill"></span>
+        </div>
+        <div id="nav-sheet-body" class="nav-sheet-body" aria-hidden="true"></div>
+        <div class="navbar-bar-items">
+          <a href="#/transactions" class="nav-link my-tooltip" data-tooltip="Dashboard" aria-label="Dashboard">
+            <i class="fas fa-chart-pie" aria-hidden="true"></i>
+          </a>
+          <div class="nav-link">
+            <a href="#/record" id="nav-record-btn" class="special my-tooltip" data-tooltip="Transaksi"
+              aria-label="Catat Transaksi">
+              <img src="./assets/img/icon.svg" alt="" style="width: 1.35em; height: 1.35em; display: block" />
+              <i class="fas fa-rotate nav-record-sync-icon" aria-hidden="true"></i>
+            </a>
+          </div>
+          <button class="nav-link my-tooltip" data-tooltip="Menu" type="button" data-bs-toggle="collapse"
+            data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false"
+            aria-label="Menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+          </button>
         </div>
       </div>
-      <div class="col"></div>
-    </nav>
-    <script>
-      if (
-        sessionStorage.getItem('aruslog_sheet_dismissed') === '1' &&
-        location.hash &&
-        !location.hash.startsWith('#/onboarding')
-      ) {
-        var nb = document.getElementById('main-navbar');
-        if (nb) {
-          nb.style.setProperty('--sheet-p', '1');
-          nb.dataset.sheetOpen = 'false';
-        }
-      } else {
-        document.body.classList.add('onboard-initial');
+    </div>
+    <div class="col"></div>
+  </nav>
+  <script>
+    if (
+      sessionStorage.getItem('aruslog_sheet_dismissed') === '1' &&
+      location.hash &&
+      !location.hash.startsWith('#/onboarding')
+    ) {
+      var nb = document.getElementById('main-navbar');
+      if (nb) {
+        nb.style.setProperty('--sheet-p', '1');
+        nb.dataset.sheetOpen = 'false';
       }
-    </script>
+    } else {
+      document.body.classList.add('onboard-initial');
+    }
+  </script>
 
-    <noscript>
-      <div class="alert alert-danger m-3">JavaScript harus diaktifkan untuk menggunakan ArusLog.</div>
-    </noscript>
+  <noscript>
+    <div class="alert alert-danger m-3">JavaScript harus diaktifkan untuk menggunakan ArusLog.</div>
+  </noscript>
 
-    <script
-      defer
-      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-      integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-      crossorigin="anonymous"
-    ></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11" crossorigin="anonymous"></script>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11" crossorigin="anonymous"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-    <script type="module" src="./js/app.js"></script>
-  </body>
+  <script type="module" src="./js/app.js"></script>
+</body>
+
 </html>

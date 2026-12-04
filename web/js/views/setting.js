@@ -226,13 +226,20 @@ function downloadBlob(blob, filename) {
 }
 
 async function runAction(btn, fn, errPrefix = 'Gagal') {
-  if (btn) btn.disabled = true;
+  const originalHtml = btn?.innerHTML;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>${originalHtml}`;
+  }
   try {
     await fn();
   } catch (err) {
     showAlert(`${errPrefix}: ${err?.message || err}`, 'danger');
   } finally {
-    if (btn && isMounted) btn.disabled = false;
+    if (btn && isMounted) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    }
     refreshSyncStatus();
   }
 }
@@ -592,6 +599,26 @@ export async function mount(container, _params) {
           showAlert('URL MCP Server disimpan.', 'success');
         }
         refreshSyncStatus();
+        if (!isMounted) return;
+
+        // Connect and sync right away instead of waiting for the next manual action.
+        if (gdrive.isSignedIn()) {
+          await handleDriveSync();
+        } else if (await gdrive.trySilentRefresh({ syncAfter: true })) {
+          if (isMounted) showAlert('Sesi Google Drive dipulihkan & tersinkronisasi.', 'success');
+        } else if (
+          await confirmDialog({
+            title: 'Sambungkan Google Drive?',
+            text: 'Masuk dengan Google sekarang agar data langsung tersinkronisasi melalui MCP Server.',
+            icon: 'question',
+            confirmButtonText: 'Masuk & Sync'
+          })
+        ) {
+          const res = await signInGoogleWithProtection();
+          if (!isMounted) return;
+          if (res?.action === 'cancelled') showAlert('Sinkronisasi Google Drive dibatalkan.', 'info');
+          else showAlert('Google Drive tersambung & tersinkronisasi.', 'success');
+        }
       },
       'Gagal menyimpan URL MCP Server'
     )
