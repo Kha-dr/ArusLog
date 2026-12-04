@@ -16,14 +16,15 @@ test.describe('ArusLog Web PWA E2E', () => {
 
     await page.goto('/');
 
-    // 1. Onboarding -> Mulai Baru (navigates to #/rekening)
+    // 1. Onboarding -> Simpan di Browser (auto-collapses to #/record)
     const startBtn = page.locator('#btn-onboard-new');
     await expect(startBtn).toBeVisible();
     await startBtn.click();
 
-    await expect(page).toHaveURL(/#\/rekening/);
+    await expect(page).toHaveURL(/#\/record/, { timeout: 15000 });
 
     // 2. Rekening: create account
+    await page.goto('/#/rekening');
     await page.locator('#btn-add-rekening').click();
     const rekDialog = page.locator('#rekening-dialog');
     await expect(rekDialog).toBeVisible();
