@@ -1,36 +1,39 @@
 {
-  // Use IntelliSense to learn about possible attributes.
-  // Hover to view descriptions of existing attributes.
-  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Listen for XDebug",
-      "type": "php",
+      "name": "Debug ArusLog Web (Chrome)",
+      "type": "chrome",
       "request": "launch",
-      "port": 9003,
-      "pathMappings": {
-        "/var/www": "${workspaceFolder}"
-      }
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}/web",
+      "userDataDir": false,
+      "preLaunchTask": "Serve ArusLog Web"
     },
     {
-      "name": "Launch Built-in web server",
-      "type": "php",
-      "request": "launch",
-      "runtimeArgs": [
-        "-dxdebug.mode=debug",
-        "-dxdebug.start_with_request=yes",
-        "-S",
-        "localhost:0"
-      ],
-      "program": "",
-      "cwd": "${workspaceRoot}/html",
-      "port": 9003,
-      "serverReadyAction": {
-        "pattern": "Development Server \\(http://localhost:([0-9]+)\\) started",
-        "uriFormat": "http://localhost:%s",
-        "action": "openExternally"
-      }
+      "name": "Attach ArusLog Web (Chrome)",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "urlFilter": "http://localhost:3000*",
+      "webRoot": "${workspaceFolder}/web",
+      "preLaunchTask": "Serve ArusLog Web"
+    },
+    {
+      "name": "Debug MCP Server (Wrangler)",
+      "type": "node",
+      "request": "attach",
+      "port": 9229,
+      "preLaunchTask": "Start MCP Server (Wrangler)"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "ArusLog Full Stack (Web + MCP)",
+      "configurations": [
+        "Debug ArusLog Web (Chrome)",
+        "Debug MCP Server (Wrangler)"
+      ]
     }
   ]
 }

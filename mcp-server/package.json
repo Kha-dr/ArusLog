@@ -1,0 +1,22 @@
+{
+  "name": "aruslog-mcp-server",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hostable stateless Cloudflare Worker Remote MCP server for ArusLog v2 (Google Drive appDataFolder SSOT)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "start:docker": "bun run src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test tests/mcp-e2e.test.mjs"
+  },
+  "dependencies": {
+    "sql.js": "^1.12.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "typescript": "^5.7.0",
+    "wrangler": "^3.100.0"
+  }
+}

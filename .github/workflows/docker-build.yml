@@ -1,55 +1,36 @@
-name: Build Production Docker Image And Deploy To Cloud Run
+name: Build MCP Docker Image
 
 on:
   push:
     tags: ["v*"]
     branches: ["main"]
+    paths:
+      - "mcp-server/**"
+      - ".github/workflows/docker-build.yml"
   pull_request:
     branches: ["main"]
+    paths:
+      - "mcp-server/**"
+  workflow_dispatch:
 
 env:
-  IMAGE_NAME: khad1r/uangku
-  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
-  REGION: ${{ vars.GC_CR_REGION }}
-  SERVICE_NAME: uangku
+  IMAGE_NAME: khad1r/aruslog-mcp
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'push' && 'Main' || '' }}
     permissions:
       contents: read
-      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set Docker tags
         run: |
           if [ "${{ github.ref_type }}" == "tag" ]; then
-            echo "DOCKER_TAGS=${{ env.IMAGE_NAME }}:${{ github.ref_name }}" >> $GITHUB_ENV
-            echo "APP_SEMVER=${{ github.ref_name }}" >> $GITHUB_ENV
+            echo "DOCKER_TAGS=${{ env.IMAGE_NAME }}:${{ github.ref_name }},${{ env.IMAGE_NAME }}:latest" >> $GITHUB_ENV
           else
             echo "DOCKER_TAGS=${{ env.IMAGE_NAME }}:sha-${{ github.sha }},${{ env.IMAGE_NAME }}:latest" >> $GITHUB_ENV
-            LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v1.17.9")
-            CLEAN_TAG="${LATEST_TAG#v}"
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN_TAG"
-            MAJOR=${MAJOR:-1}
-            MINOR=${MINOR:-17}
-            PATCH=${PATCH:-9}
-
-            if [ -n "$(git log ${LATEST_TAG}..HEAD --grep="^.*!:" --grep="BREAKING CHANGE" -n 1 --oneline 2>/dev/null)" ]; then
-              RESOLVED_VER="$((MAJOR + 1)).0.0"
-            elif [ -n "$(git log ${LATEST_TAG}..HEAD --grep="^feat" -n 1 --oneline 2>/dev/null)" ]; then
-              RESOLVED_VER="${MAJOR}.$((MINOR + 1)).0"
-            elif [ -n "$(git log ${LATEST_TAG}..HEAD -n 1 --oneline 2>/dev/null)" ]; then
-              RESOLVED_VER="${MAJOR}.${MINOR}.$((PATCH + 1))"
-            else
-              RESOLVED_VER="${MAJOR}.${MINOR}.${PATCH}"
-            fi
-            echo "APP_SEMVER=$RESOLVED_VER" >> $GITHUB_ENV
           fi
 
       - name: Set up Docker Buildx
@@ -65,35 +46,14 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v5
         with:
-          context: .
-          file: .docker/Dockerfile.production
+          context: mcp-server
+          file: mcp-server/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           load: ${{ github.event_name == 'pull_request' }}
           tags: ${{ env.DOCKER_TAGS }}
           platforms: linux/amd64
-          build-args: |
-            GIT_SHA=${{ github.sha }}
-            APP_SEMVER=${{ env.APP_SEMVER }}
 
       - name: Test Docker image
         if: github.event_name == 'pull_request'
         run: |
-          docker run --rm ${{ env.IMAGE_NAME }}:sha-${{ github.sha }} php -v
-          docker run --rm ${{ env.IMAGE_NAME }}:sha-${{ github.sha }} frankenphp version
-
-      - name: Google Auth
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
-          service_account: ${{ secrets.GCP_WIF_SERVICE_ACCOUNT }}
-
-      - name: Deploy to Cloud Run
-        # ONLY deploy on main branch pushes, NOT on tags or pull requests
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ env.SERVICE_NAME }}
-          region: ${{ env.REGION }}
-          # Explicitly use the SHA tag for the deployment to ensure immutability
-          image: docker.io/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+          docker run --rm ${{ env.IMAGE_NAME }}:sha-${{ github.sha }} bun --version
