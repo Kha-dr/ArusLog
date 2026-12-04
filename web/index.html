@@ -12,6 +12,36 @@
   <meta name="msapplication-TileImage" content="./assets/icon/ms-icon-144x144.png">
 
   <title>ArusLog - Catatan Cashflow</title>
+  <meta name="description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda.">
+  <link rel="canonical" href="https://aruslog.khadr.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:site_name" content="ArusLog">
+  <meta property="og:title" content="ArusLog - Catatan Cashflow">
+  <meta property="og:description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda.">
+  <meta property="og:url" content="https://aruslog.khadr.dev/">
+  <meta property="og:image" content="https://aruslog.khadr.dev/assets/img/banner.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ArusLog - Catatan Cashflow">
+  <meta name="twitter:description" content="Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda.">
+  <meta name="twitter:image" content="https://aruslog.khadr.dev/assets/img/banner.png">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "ArusLog",
+      "url": "https://aruslog.khadr.dev/",
+      "description": "Catat pemasukan, pengeluaran, rekening, dan pantau cashflow Anda.",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Any",
+      "inLanguage": "id",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "IDR"
+      }
+    }
+  </script>
   <script>
     (function () {
       var saved = localStorage.getItem('aruslog_theme');
@@ -45,10 +75,6 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
     integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg=="
     crossorigin="anonymous">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" crossorigin="anonymous">
-  <link href="https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.1/r-3.0.4/datatables.min.css" rel="stylesheet"
-    integrity="sha384-orLdZZ463q2Du2MSqmwTiuVLakuDqKN7tEJF7uICXIZ793ejMDPC5RK1ve6caXLS" crossorigin="anonymous">
-  <link href="https://cdn.datatables.net/select/3.0.1/css/select.dataTables.css" rel="stylesheet" crossorigin="anonymous">
   <link rel="stylesheet" type="text/css" href="./assets/css/style.css">
 
   <style>
@@ -57,16 +83,6 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-    }
-
-    .app-header img {
-      width: clamp(190px, 20dvw, 280px);
-    }
-
-    @media (orientation: portrait) {
-      .app-header img {
-        width: min(56dvw, 260px);
-      }
     }
 
     nav.container-full {
@@ -100,6 +116,7 @@
       border-radius: calc(4rem + 2rem * var(--sheet-p, 1)) calc(4rem + 2rem * var(--sheet-p, 1)) 0 0;
       min-height: var(--nav-min-height) !important;
       height: calc(var(--sheet-expanded-h) - (var(--sheet-expanded-h) - var(--nav-min-height)) * var(--sheet-p, 1));
+      transform: translateY(var(--sheet-overdrag-y, 0px));
       z-index: 999;
       position: relative;
       display: flex;
@@ -284,7 +301,10 @@
 
   <header class="container pt-3 pb-2">
     <div class="app-header position-relative">
-      <img src="./assets/img/logo.svg" alt="ArusLog Logo">
+      <div class="app-brand-lockup">
+        <img src="./assets/img/icon.svg" alt="ArusLog" class="app-brand-icon">
+        <span class="app-brand-wordmark"><span>Arus</span><span style="color: var(--primary-color); font-style: italic;">Log</span></span>
+      </div>
       <button id="btn-drive-reconnect" type="button" class="btn btn-sm rounded-pill d-none align-items-center gap-1 mt-1 px-3 py-1" style="font-size: 0.78rem; background: color-mix(in srgb, var(--primary-color) 12%, transparent); color: var(--primary-color); border: 1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);" aria-label="Sinkronkan ulang Google Drive">
         <i class="fas fa-rotate" aria-hidden="true"></i>
         <span class="drive-reconnect-label">Sync Drive</span>
@@ -315,7 +335,7 @@
         <div class="navbar-more d-flex justify-content-around flex-column mb-3">
           <div class="d-flex align-items-center justify-content-between gap-2" style="padding-right: 2.5rem;">
             <button id="btn-google-auth" type="button" class="nav-link text-start border-0 bg-transparent d-flex align-items-center gap-2 flex-grow-1 min-w-0" style="padding-right: 0.5rem;">
-              <i class="fab fa-google"></i><span>Sign in with Google</span>
+              <i class="fab fa-google"></i><span>Masuk dengan Google</span>
             </button>
             <button id="btn-theme-toggle" type="button" class="border-0 rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: color-mix(in srgb, var(--primary-color) 16%, transparent); color: var(--primary-color);" title="Mode Gelap" aria-label="Mode Gelap">
               <i class="fas fa-moon"></i>
@@ -325,7 +345,7 @@
           <a class="nav-link" href="#/rekening"><i class="fas fa-wallet"></i>&nbsp;&nbsp; Rekening</a>
           <a class="nav-link" href="#/wishlist"><i class="fas fa-star"></i>&nbsp;&nbsp; Wishlist</a>
           <a class="nav-link" href="#/analisis"><i class="fas fa-chart-line"></i>&nbsp;&nbsp; Analisis</a>
-          <a class="nav-link" href="#/setting"><i class="fas fa-cog"></i>&nbsp;&nbsp; Setting</a>
+          <a class="nav-link" href="#/setting"><i class="fas fa-cog"></i>&nbsp;&nbsp; Pengaturan</a>
         </div>
         <div style="height: 15dvh;"></div>
       </div>
@@ -373,17 +393,6 @@
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
     crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/flatpickr" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/rangePlugin.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/highcharts.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/treemap.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/sankey.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/series-label.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/exporting.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/highcharts@11/modules/accessibility.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.1/r-3.0.4/datatables.min.js"
-    integrity="sha384-IR2ESnTJ4NOqqJEZ2amCtwDOnKALFLe94drQmiqmlvKt7F1wv+CPFe0Wfu4uNYrv" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.datatables.net/select/3.0.1/js/dataTables.select.js" crossorigin="anonymous"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <script type="module" src="./js/app.js"></script>

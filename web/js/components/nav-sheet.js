@@ -11,7 +11,7 @@ import { signInGoogleWithProtection } from '../sync/guard.js';
 import * as rekeningModel from '../models/rekening.js';
 import * as transaksiModel from '../models/transaksi.js';
 import { APP_CONFIG } from '../config.js';
-import { formatDBDate, formatIDR, showAlert } from '../utils.js';
+import { ensureDashboardAssets, formatDBDate, formatIDR, showAlert } from '../utils.js';
 
 export const SESSION_DISMISSED_KEY = 'aruslog_sheet_dismissed';
 export const SESSION_FORCE_ONBOARDING_KEY = 'aruslog_force_onboarding';
@@ -162,7 +162,7 @@ function ensureBackdrop() {
   heroWrapEl.innerHTML = `
     <img src="./assets/img/icon.svg" alt="ArusLog Icon" class="nav-sheet-hero-icon" id="nav-sheet-hero-icon">
     <div class="nav-sheet-hero-wordmark" id="nav-sheet-hero-wordmark">
-      <span>Arus</span><span style="color: var(--primary-color);">Log</span>
+      <span>Arus</span><span style="color: var(--primary-color); font-style: italic;">Log</span>
     </div>
   `;
   document.body.appendChild(heroWrapEl);
@@ -238,52 +238,68 @@ function easeInOutSplit(t, split = 0.5) {
   return 1 - (1 - split) * Math.pow((1 - t) / (1 - split), 2);
 }
 
+function applyRubberBand(rawP) {
+  if (rawP < 0) {
+    const over = -rawP;
+    return -(over * 0.38) / (1 + over * 2.7);
+  }
+  if (rawP > 1) {
+    const over = rawP - 1;
+    // Navbar sits at bottom edge, so allow only a subtle downward squish
+    return 1 + (over * 0.16) / (1 + over * 2.6);
+  }
+  return rawP;
+}
+
 function applyProgress(p) {
-  currentP = clamp(p, 0, 1);
+  currentP = clamp(p, -0.15, 1.07);
+  const pClamped = clamp(currentP, 0, 1);
   const { navbar, body } = getElements();
   const backdrop = ensureBackdrop();
   const showHero = shouldShowHeroMorph();
 
-  if (currentP > 0.06 && document.body.classList.contains('onboard-initial')) {
+  if (pClamped > 0.06 && document.body.classList.contains('onboard-initial')) {
     document.body.classList.remove('onboard-initial');
     if (typeof onBeginCollapseCallback === 'function') {
       onBeginCollapseCallback();
     }
-  } else if (currentP <= 0.005 && (window.location.hash === '' || (window.location.hash || '').startsWith('#/onboarding'))) {
+  } else if (pClamped <= 0.005 && (window.location.hash === '' || (window.location.hash || '').startsWith('#/onboarding'))) {
     document.body.classList.add('onboard-initial');
   }
 
   if (navbar) {
-    const navItemsEased = easeOutCubic(clamp((currentP - 0.72) / 0.28, 0, 1));
+    const navItemsEased = easeOutCubic(clamp((pClamped - 0.72) / 0.28, 0, 1));
     const navItemsScale = 1 + 0.18 * (1 - navItemsEased);
-    const bodyFadeT = clamp(currentP / 0.48, 0, 1);
+    const bodyFadeT = clamp(pClamped / 0.48, 0, 1);
     const bodyOpacity = 1 - bodyFadeT * bodyFadeT;
     const bodyY = easeOutCubic(bodyFadeT) * 44;
+    const overdragDownPx = currentP > 1 ? Math.min(10, (currentP - 1) * 140) : 0;
 
-    navbar.style.setProperty('--sheet-p', currentP.toFixed(4));
+    navbar.style.setProperty('--sheet-p', Math.min(1, currentP).toFixed(4));
+    navbar.style.setProperty('--sheet-overdrag-y', `${overdragDownPx.toFixed(2)}px`);
     navbar.style.setProperty('--nav-items-opacity', navItemsEased.toFixed(3));
     navbar.style.setProperty('--nav-items-scale', navItemsScale.toFixed(4));
     navbar.style.setProperty('--sheet-body-opacity', bodyOpacity.toFixed(3));
     navbar.style.setProperty('--sheet-body-y', `${bodyY.toFixed(1)}px`);
-    navbar.dataset.sheetOpen = currentP < 0.65 ? 'true' : 'false';
-    navbar.classList.toggle('is-hero-morphing', showHero && currentP < 0.995);
+    navbar.dataset.sheetOpen = pClamped < 0.65 ? 'true' : 'false';
+    navbar.classList.toggle('is-hero-morphing', showHero && pClamped < 0.995);
   }
   if (body) {
-    body.setAttribute('aria-hidden', currentP >= 0.65 ? 'true' : 'false');
+    body.setAttribute('aria-hidden', pClamped >= 0.65 ? 'true' : 'false');
   }
 
-  backdrop.classList.toggle('is-active', currentP < 0.98);
+  backdrop.classList.toggle('is-active', pClamped < 0.98);
   backdrop.classList.toggle('is-onboarding', showHero);
 
   if (!showHero) {
-    backdrop.style.opacity = String(clamp(1 - currentP, 0, 1));
+    backdrop.style.opacity = String(clamp(1 - pClamped, 0, 1));
     if (heroWrapEl) heroWrapEl.style.display = 'none';
     return;
   }
 
-  backdrop.style.opacity = String(clamp(1 - easeInExpo(currentP), 0, 1));
+  backdrop.style.opacity = String(clamp(1 - easeInExpo(pClamped), 0, 1));
   if (heroWrapEl) {
-    heroWrapEl.style.display = currentP < 0.995 ? 'flex' : 'none';
+    heroWrapEl.style.display = pClamped < 0.995 ? 'flex' : 'none';
     if (!cachedBtnRect || !cachedImgRect) {
       measureMorphTargets();
     }
@@ -307,10 +323,10 @@ function applyProgress(p) {
     // >0.30: container shrinks continuously with easeOutExpo
     // 0.30..1.00: glides down with easeInOutSplit peaking at 0.60
     // 0.35..0.85: border & shadow fade in with easeInOutCubic
-    const wordFadeP = clamp((currentP - 0.20) / 0.075, 0, 1);
-    const logoSizeP = clamp((currentP - 0.32) / 0.68, 0, 1);
-    const shrinkP = clamp((currentP - 0.30) / 0.70, 0, 1);
-    const borderP = easeInOutCubic(clamp((currentP - 0.35) / 0.50, 0, 1));
+    const wordFadeP = clamp((pClamped - 0.20) / 0.075, 0, 1);
+    const logoSizeP = clamp((pClamped - 0.32) / 0.68, 0, 1);
+    const shrinkP = clamp((pClamped - 0.30) / 0.70, 0, 1);
+    const borderP = easeInOutCubic(clamp((pClamped - 0.35) / 0.50, 0, 1));
     const moveToNavP = easeInOutSplit(shrinkP, (0.60 - 0.30) / 0.70);
 
     const shrinkEased = easeOutExpo(shrinkP);
@@ -328,7 +344,7 @@ function applyProgress(p) {
     const borderPx = 4 * borderP;
     const shadowAlpha = Math.round(25 * borderP);
 
-    heroWrapEl.style.zIndex = currentP >= 0.50 ? '1032' : '1026';
+    heroWrapEl.style.zIndex = pClamped >= 0.50 ? '1032' : '1026';
     heroWrapEl.style.left = `${curL.toFixed(1)}px`;
     heroWrapEl.style.top = `${curT.toFixed(1)}px`;
     heroWrapEl.style.width = `${curW.toFixed(1)}px`;
@@ -346,14 +362,15 @@ function applyProgress(p) {
     const containerCenterY = curT + curH * 0.5;
     const desiredLogoY = areaH * 0.46;
     const logoStartOffsetY = desiredLogoY - containerCenterY;
-    const centerSettleP = clamp((currentP - 0.20) / 0.40, 0, 1);
+    const centerSettleP = clamp((pClamped - 0.20) / 0.40, 0, 1);
     const curOffsetY = logoStartOffsetY * (1 - easeOutCubic(centerSettleP));
 
     if (heroIconEl) {
       const iconW = startIconWidth + (targetImgW - startIconWidth) * easeOutCubic(logoSizeP);
+      const opticalOffsetX = iconW * 0.045 * (1 - easeOutCubic(logoSizeP));
       heroIconEl.style.width = `${iconW.toFixed(1)}px`;
       heroIconEl.style.height = 'auto';
-      heroIconEl.style.transform = `translate3d(0, ${curOffsetY.toFixed(1)}px, 0)`;
+      heroIconEl.style.transform = `translate3d(${opticalOffsetX.toFixed(1)}px, ${curOffsetY.toFixed(1)}px, 0)`;
     }
 
     if (heroWordmarkEl) {
@@ -370,7 +387,7 @@ function applyProgress(p) {
   }
 }
 
-export function snapSheetTo(targetP, durationMs = 320) {
+export function snapSheetTo(targetP, durationMs = 320, initialVelocityP = 0) {
   if (animFrameId) {
     cancelAnimationFrame(animFrameId);
     animFrameId = null;
@@ -391,19 +408,38 @@ export function snapSheetTo(targetP, durationMs = 320) {
     return;
   }
 
-  if (destP === 0 || startP === 0) {
+  const { body: snapBody } = getElements();
+  if (snapBody) {
+    snapBody.style.transition = '';
+    snapBody.style.opacity = '';
+    snapBody.style.transform = '';
+  }
+
+  if (destP === 0) {
     refreshSheetContent();
   }
   measureMorphTargets();
 
+  const x0 = startP - destP;
+  const v0 = clamp(initialVelocityP, -4.5, 4.5);
+  const isTapOrClick = Math.abs(v0) < 0.25;
+  const omega = isTapOrClick ? 7.3 : 9.0;
+  const zeta = isTapOrClick ? 0.78 : 0.74;
+  const omegaD = omega * Math.sqrt(1 - zeta * zeta);
+  const A = x0;
+  const B = (v0 + zeta * omega * x0) / omegaD;
+
   const startTime = performance.now();
   const tick = (now) => {
-    const t = clamp((now - startTime) / durationMs, 0, 1);
-    const eased = 1 - Math.pow(1 - t, 3);
-    applyProgress(startP + (destP - startP) * eased);
-    if (t < 1) {
-      animFrameId = requestAnimationFrame(tick);
-    } else {
+    const tSec = Math.max(0, (now - startTime) / 1000);
+    const env = Math.exp(-zeta * omega * tSec);
+    const offset = env * (A * Math.cos(omegaD * tSec) + B * Math.sin(omegaD * tSec));
+    const vel = env * (
+      (B * omegaD - A * zeta * omega) * Math.cos(omegaD * tSec) -
+      (A * omegaD + B * zeta * omega) * Math.sin(omegaD * tSec)
+    );
+
+    if (tSec >= 1.3 || (tSec > 0.33 && Math.abs(offset) < 0.0015 && Math.abs(vel) < 0.02)) {
       animFrameId = null;
       applyProgress(destP);
       if (destP === 0) {
@@ -413,8 +449,15 @@ export function snapSheetTo(targetP, durationMs = 320) {
         if (typeof onCollapseRouteCallback === 'function') {
           onCollapseRouteCallback();
         }
+        if (storageConfigured && lastRenderedMode !== 'dashboard') {
+          refreshSheetContent();
+        }
       }
+      return;
     }
+
+    applyProgress(destP + offset);
+    animFrameId = requestAnimationFrame(tick);
   };
   animFrameId = requestAnimationFrame(tick);
 }
@@ -487,11 +530,11 @@ function renderOnboardingSheet(body, signal) {
 
   body.innerHTML = `
     <h5 class="onboard-title mb-0 text-center">Selamat Datang</h5>
-    <p class="small onboard-muted text-center mb-2">Pilih penyimpanan data Anda</p>
+    <p class="small onboard-muted text-center mb-2">Pilih penyimpanan</p>
 
     <div class="w-100 d-flex flex-column gap-2" style="max-width: 360px;">
       <button type="button" id="btn-onboard-google" class="btn onboard-btn-primary w-100 rounded-3 py-3 fw-semibold">
-        <i class="fab fa-google me-2"></i>Masuk dengan Google
+        <i class="fab fa-google me-2"></i>Dengan Google
       </button>
 
       <button type="button" id="btn-onboard-new" class="btn onboard-btn-outline w-100 rounded-3 py-3 fw-semibold">
@@ -499,7 +542,7 @@ function renderOnboardingSheet(body, signal) {
       </button>
 
       <div class="text-center small onboard-muted mt-1">
-        Atau <a href="#" id="btn-onboard-local" class="onboard-link text-decoration-underline">penyimpanan lokal</a>
+        Atau <a href="#" id="btn-onboard-local" class="onboard-link text-decoration-underline">lokal</a>
       </div>
       <input type="file" id="onboard-sqlite-input" accept=".sqlite,.sqlite3,.db" class="d-none">
     </div>
@@ -520,11 +563,61 @@ function renderOnboardingSheet(body, signal) {
   const btnGoogle = body.querySelector('#btn-onboard-google');
   const btnNew = body.querySelector('#btn-onboard-new');
 
+  const transitionBodyHtml = async (html) => {
+    body.style.transition = 'opacity 0.14s ease, transform 0.14s ease';
+    body.style.opacity = '0';
+    body.style.transform = 'scale(0.97)';
+    await new Promise((r) => setTimeout(r, 140));
+    if (signal.aborted) return;
+    body.innerHTML = html;
+    body.style.transition = 'none';
+    body.style.opacity = '0';
+    body.style.transform = 'scale(0.96)';
+    void body.offsetWidth;
+    body.style.transition = 'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+    body.style.opacity = '1';
+    body.style.transform = 'scale(1)';
+    await new Promise((r) => setTimeout(r, 220));
+    if (signal.aborted) return;
+    body.style.transition = '';
+    body.style.opacity = '';
+    body.style.transform = '';
+  };
+
+  const showLoading = (message = 'Menyiapkan aplikasi...') =>
+    transitionBodyHtml(`
+      <div class="d-flex flex-column align-items-center justify-content-center gap-3 py-4 text-center" style="min-height: 200px;">
+        <div class="spinner-border" style="color: #fbfbfb; width: 3rem; height: 3rem; border-width: 0.28em;" role="status" aria-hidden="true"></div>
+        <div class="onboard-title fs-6 fw-semibold" style="color: #fbfbfb;">${message}</div>
+      </div>
+    `);
+
+  const showDone = (message = 'Siap digunakan!') =>
+    transitionBodyHtml(`
+      <div class="d-flex flex-column align-items-center justify-content-center gap-3 py-4 text-center" style="min-height: 200px;">
+        <i class="fas fa-circle-check" style="color: #fbfbfb; font-size: 3rem;" aria-hidden="true"></i>
+        <div class="onboard-title fs-6 fw-semibold" style="color: #fbfbfb;">${message}</div>
+      </div>
+    `);
+
   const finishOnboarding = async (mode) => {
     localStorage.setItem(STORAGE_MODE_KEY, mode);
     sessionStorage.removeItem(SESSION_FORCE_ONBOARDING_KEY);
     storageConfigured = true;
-    await refreshSheetContent();
+    await showLoading('Menyiapkan komponen aplikasi...');
+    if (signal.aborted) return;
+    await ensureDashboardAssets().catch(() => { });
+    if (signal.aborted) return;
+    await showDone('Siap digunakan!');
+    if (signal.aborted) return;
+    await new Promise((r) => setTimeout(r, 380));
+    if (signal.aborted) return;
+    const { navbar } = getElements();
+    if (navbar) {
+      navbar.dataset.sheetLocked = 'false';
+      navbar.style.setProperty('--sheet-expanded-h', 'clamp(285px, 41dvh, 335px)');
+    }
+    snapSheetTo(1);
   };
 
   btnLocal?.addEventListener('click', async (e) => {
@@ -539,7 +632,7 @@ function renderOnboardingSheet(body, signal) {
     if (dirSupported && window.Swal?.fire) {
       const choice = await window.Swal.fire({
         title: 'Penyimpanan Lokal',
-        html: '<div class="text-start small"><strong>Folder Lokal:</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
+        html: '<div class="text-start small"><strong>Folder Lokal (Disarankan):</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
         icon: 'question',
         showDenyButton: true,
         showCancelButton: true,
@@ -555,6 +648,7 @@ function renderOnboardingSheet(body, signal) {
     }
 
     btnLocal.dataset.busy = '1';
+    showLoading('Menghubungkan penyimpanan lokal...');
     try {
       if (mode === 'folder') {
         const res = await connectLocalDirectory();
@@ -568,14 +662,14 @@ function renderOnboardingSheet(body, signal) {
       if (err?.name !== 'AbortError' && !String(err?.message || '').includes('dibatalkan')) {
         showAlert(err?.message || 'Gagal menghubungkan penyimpanan lokal.', 'danger');
       }
-      delete btnLocal.dataset.busy;
+      if (!signal.aborted) renderOnboardingSheet(body, signal);
     }
   }, { signal });
 
   fileInput?.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
-    btnLocal.dataset.busy = '1';
+    showLoading('Memuat basis data lokal...');
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       await db.importDb(bytes);
@@ -583,7 +677,7 @@ function renderOnboardingSheet(body, signal) {
       await finishOnboarding('local');
     } catch (err) {
       showAlert(err?.message || 'Gagal mengimpor file SQLite.', 'danger');
-      delete btnLocal.dataset.busy;
+      if (!signal.aborted) renderOnboardingSheet(body, signal);
     }
   }, { signal });
 
@@ -597,18 +691,18 @@ function renderOnboardingSheet(body, signal) {
       window.location.hash = '#/setting';
       return;
     }
-    btnGoogle.disabled = true;
+    showLoading('Menghubungkan ke Google Drive...');
     try {
       const res = await signInGoogleWithProtection();
       if (res?.action === 'cancelled') {
-        btnGoogle.disabled = false;
+        if (!signal.aborted) renderOnboardingSheet(body, signal);
         return;
       }
       showAlert('Berhasil masuk dan sinkronisasi Google Drive.', 'success');
       await finishOnboarding('gdrive');
     } catch (err) {
       showAlert(err?.message || 'Gagal masuk ke Google Drive.', 'danger');
-      btnGoogle.disabled = false;
+      if (!signal.aborted) renderOnboardingSheet(body, signal);
     }
   }, { signal });
 
@@ -670,7 +764,7 @@ export async function refreshSheetContent() {
     body.style.opacity = '0';
     body.style.transform = 'translateY(-10px)';
     void body.offsetWidth;
-    body.style.transition = 'opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+    body.style.transition = 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
     body.style.opacity = '1';
     body.style.transform = 'translateY(0px)';
     setTimeout(() => {
@@ -678,7 +772,7 @@ export async function refreshSheetContent() {
       body.style.transition = '';
       body.style.opacity = '';
       body.style.transform = '';
-    }, 260);
+    }, 680);
   }
 }
 
@@ -760,12 +854,10 @@ export function initNavSheet({ onBeginCollapse, onCollapseFromOnboarding } = {})
 
     if (!dragging) {
       if (Math.abs(dy) < 8) return;
-      // Only start pulling up from collapsed navbar if dragging up, or dragging down when open
-      if (currentP >= 0.95 && dy > 0) return;
       dragging = true;
       isDraggingNow = true;
       suppressClick = true;
-      if (startP >= 0.95) {
+      if (startP >= 0.95 && dy < 0) {
         refreshSheetContent();
       }
       measureMorphTargets();
@@ -778,8 +870,8 @@ export function initNavSheet({ onBeginCollapse, onCollapseFromOnboarding } = {})
     lastY = e.clientY;
     lastTime = now;
 
-    const nextP = clamp(startP + dy / getDragRange(), 0, 1);
-    applyProgress(nextP);
+    const rawP = startP + dy / getDragRange();
+    applyProgress(applyRubberBand(rawP));
   };
 
   const onPointerUp = (e) => {
@@ -798,12 +890,15 @@ export function initNavSheet({ onBeginCollapse, onCollapseFromOnboarding } = {})
 
     if (!wasDragging) return;
 
-    if (velocityY > 0.35) {
-      snapSheetTo(1);
-    } else if (velocityY < -0.35) {
-      snapSheetTo(0);
+    const velocityP = (velocityY * 1000) / getDragRange();
+    if (velocityY > 0.28) {
+      snapSheetTo(1, 320, velocityP);
+    } else if (velocityY < -0.28) {
+      snapSheetTo(0, 320, velocityP);
+    } else if (startP < 0.5) {
+      snapSheetTo(currentP >= 0.25 ? 1 : 0, 320, velocityP);
     } else {
-      snapSheetTo(currentP >= 0.45 ? 1 : 0);
+      snapSheetTo(currentP <= 0.75 ? 0 : 1, 320, velocityP);
     }
   };
 

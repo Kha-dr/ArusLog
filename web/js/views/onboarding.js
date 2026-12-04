@@ -17,10 +17,16 @@ export async function mount(container, params) {
   underlyingMounted = false;
   lastContainer = container;
   lastParams = params;
+  const shouldAnimate = sessionStorage.getItem('aruslog_animate_onboarding') === '1';
+  if (shouldAnimate) {
+    sessionStorage.removeItem('aruslog_animate_onboarding');
+  }
   container.innerHTML = '';
-  document.body.classList.add('onboard-initial');
+  if (!shouldAnimate) {
+    document.body.classList.add('onboard-initial');
+  }
   await refreshSheetContent();
-  openSheet(false);
+  openSheet(shouldAnimate);
 }
 
 export function unmount() {

@@ -1,7 +1,7 @@
 import { APP_CONFIG, getGoogleClientId, setGoogleClientId, getAuthRelayUrl, setAuthRelayUrl } from '../config.js';
 import { WEBMCP_SYSTEM_PROMPT } from '../components/webmcp.js';
 import { escapeHtml, showAlert } from '../utils.js';
-import { db } from '../db/client.js';
+import { db, saveAttachment } from '../db/client.js';
 import {
   isFileSystemAccessSupported,
   isDirectoryPickerSupported,
@@ -15,7 +15,7 @@ import * as transaksiModel from '../models/transaksi.js';
 import * as gdrive from '../sync/gdrive.js';
 import { signInGoogleWithProtection, guardLocalImportWhileSignedIn } from '../sync/guard.js';
 
-export const title = 'Setting';
+export const title = 'Pengaturan';
 
 const STYLE_ID = 'aruslog-databases-styles';
 const DATABASES_CSS = `
@@ -287,16 +287,16 @@ async function handleRestoreSqlite(event) {
 function buildHtml(clientId) {
   return `
     <div class="container py-3 pb-5">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h4 class="fw-bold mb-0 db-title"><i class="fas fa-cog me-2"></i>Setting</h4>
-        <div>
-          <span id="db-drive-status-badge" class="badge text-bg-secondary">Lokal</span>
-          <span id="db-drive-pending-badge" class="badge ms-1 d-none" style="background-color: var(--primary-color); color: var(--white-color);">0 pending delta</span>
-        </div>
-      </div>
-
       <div class="row g-3 justify-content-center">
         <div class="col-12 col-lg-8 d-flex flex-column gap-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h4 class="fw-bold mb-0 db-title"><i class="fas fa-cog me-2"></i>Pengaturan</h4>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline"><i class="fas fa-copy me-1"></i>Salin Prompt AI</button>
+              <span id="db-drive-status-badge" class="badge text-bg-secondary">Lokal</span>
+              <span id="db-drive-pending-badge" class="badge d-none" style="background-color: var(--primary-color); color: var(--white-color);">0 pending delta</span>
+            </div>
+          </div>
           <div class="card db-card rounded-4">
             <div class="card-header bg-transparent border-0 pt-3 px-3">
               <h6 class="fw-bold mb-0"><i class="fab fa-google-drive me-2" style="color: var(--green-color);"></i>Google Drive Sync</h6>
@@ -304,7 +304,7 @@ function buildHtml(clientId) {
             <div class="card-body">
               <div class="small text-muted mb-3">Sinkronisasi terakhir: <span id="db-drive-last-synced" class="fw-semibold" style="color: var(--black-color);">-</span></div>
               <div class="d-flex flex-wrap gap-2 mb-3">
-                <button type="button" id="btn-drive-signin" class="btn db-btn-primary flex-fill"><i class="fab fa-google me-1"></i>Sign in with Google</button>
+                <button type="button" id="btn-drive-signin" class="btn db-btn-primary flex-fill"><i class="fab fa-google me-1"></i>Masuk dengan Google</button>
                 <button type="button" id="btn-drive-sync" class="btn db-btn-success flex-fill d-none"><i class="fas fa-sync me-1"></i>Sync Sekarang</button>
                 <button type="button" id="btn-drive-signout" class="btn btn-outline-secondary flex-fill d-none"><i class="fas fa-sign-out-alt me-1"></i>Sign out</button>
               </div>
@@ -323,22 +323,17 @@ function buildHtml(clientId) {
                     </div>
                   </div>
                   <div>
-                    <label for="db-auth-relay-url" class="form-label small fw-semibold mb-1" title="Opsional: URL Worker untuk memperbarui token Drive otomatis tiap 1 jam">Relay URL Refresh Token <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
+                      <label for="db-auth-relay-url" class="form-label small fw-semibold mb-0" title="Opsional: URL Worker untuk memperbarui token Drive otomatis tiap 1 jam">Relay URL Refresh Token <span class="text-muted fw-normal">(Opsional)</span></label>
+                      <a href="${APP_CONFIG.repo}/blob/main/mcp-server/README.md" target="_blank" rel="noopener noreferrer" class="small text-decoration-none" style="color: var(--primary-color);"><i class="fas fa-book-open me-1"></i>Panduan MCP Server</a>
+                    </div>
                     <div class="d-flex gap-2 align-items-center">
                       <input type="url" id="db-auth-relay-url" class="form-control form-control-sm db-input" placeholder="https://worker.example.com" value="${escapeHtml(getAuthRelayUrl())}">
                       <button type="button" id="btn-save-auth-relay" class="btn btn-sm db-btn-outline text-nowrap">Simpan</button>
                     </div>
                   </div>
-                  <div class="row g-2 pt-1">
-                    <div class="col-12">
-                      <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
-                    </div>
-                    <div class="col-12 col-sm-6">
-                      <button type="button" id="btn-copy-ai-prompt" class="btn btn-sm db-btn-outline w-100"><i class="fas fa-copy me-1"></i>Salin Prompt AI</button>
-                    </div>
-                    <div class="col-12 col-sm-6">
-                      <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline w-100"><i class="fas fa-broom me-1"></i>Cache Lampiran (<span id="db-att-cache-count">0</span>)</button>
-                    </div>
+                  <div class="pt-1">
+                    <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
                   </div>
                 </div>
               </details>
@@ -357,6 +352,7 @@ function buildHtml(clientId) {
                   <input type="file" id="db-bulk-attachments" class="d-none" multiple accept="image/*,application/pdf">
                 </div>
               </div>
+              <button type="button" id="btn-clear-att-cache" class="btn btn-sm db-btn-outline w-100"><i class="fas fa-broom me-1"></i>Bersihkan Cache Lampiran (<span id="db-att-cache-count">0</span>)</button>
               <div>
                 <label for="db-sqlite-restore-file" class="form-label small fw-semibold mb-1" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite">Restore SQLite (.sqlite / .db)</label>
                 <input type="file" id="db-sqlite-restore-file" class="form-control" accept=".sqlite,.db,.sqlite3">
@@ -364,13 +360,14 @@ function buildHtml(clientId) {
               ${isFileSystemAccessSupported() ? `
               <div class="d-flex flex-column gap-2 pt-2 border-top">
                 <div class="d-flex justify-content-between align-items-center small">
-                  <span class="text-muted">File / Folder Lokal</span>
+                  <span class="text-muted">Penyimpanan Lokal</span>
                   <strong id="db-local-file-name" style="color: var(--black-color);">-</strong>
                 </div>
                 <div class="d-flex flex-wrap gap-2 w-100">
-                  <button type="button" id="btn-connect-local-sqlite" class="btn db-btn-outline btn-sm flex-fill"><i class="fas fa-file me-1"></i>Hubungkan File</button>
-                  ${isDirectoryPickerSupported() ? `<button type="button" id="btn-connect-local-dir" class="btn db-btn-outline btn-sm flex-fill" title="Simpan .sqlite dan folder attachments/ di satu folder"><i class="fas fa-folder-open me-1"></i>Hubungkan Folder</button>` : ''}
-                  <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm flex-fill d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
+                  <button type="button" id="btn-connect-local" class="btn db-btn-outline btn-sm flex-fill">
+                    <i class="fas fa-folder-open me-1"></i><span id="btn-connect-local-label">Hubungkan Lokal</span>
+                  </button>
+                  <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
                 </div>
               </div>` : ''}
               <div class="row g-2 pt-2 border-top">
@@ -468,12 +465,7 @@ export async function mount(container, _params) {
     showAlert(`Cache lampiran lokal dibersihkan (${res.deleted} file).`, 'success');
   }, 'Gagal membersihkan cache lampiran'));
 
-  $('#btn-import-attachments')?.addEventListener('click', async () => {
-    const localInfo = await getConnectedLocalFile();
-    if (!gdrive.isSignedIn() && !localInfo?.isFolder) {
-      showAlert('Masuk Google Drive atau hubungkan Folder Lokal terlebih dahulu untuk mengimpor lampiran.', 'warning');
-      return;
-    }
+  $('#btn-import-attachments')?.addEventListener('click', () => {
     $('#db-bulk-attachments')?.click();
   });
 
@@ -489,16 +481,18 @@ export async function mount(container, _params) {
     for (let i = 0; i < files.length; i++) {
       if (!isMounted) return;
       if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin me-1"></i>Mengimpor ${i + 1}/${files.length}...`;
+      await saveAttachment(files[i].name, files[i]);
       if (toFolder) await saveAttachmentToLocalDir(files[i].name, files[i]);
       if (toDrive) await gdrive.importAttachmentToDrive(files[i]);
       saved += 1;
     }
     if (!isMounted) return;
-    const targetLabel = toFolder && toDrive
-      ? 'folder lokal & Google Drive'
-      : toFolder
-        ? 'folder lokal'
-        : 'Google Drive';
+    await refreshAttCacheUi();
+    const targetLabel = [
+      'browser',
+      toFolder ? 'folder lokal' : null,
+      toDrive ? 'Google Drive' : null
+    ].filter(Boolean).join(', ');
     showAlert(`${saved} lampiran berhasil diimpor ke ${targetLabel}.`, 'success');
   }, 'Gagal mengimpor lampiran'));
 
@@ -520,40 +514,63 @@ export async function mount(container, _params) {
   const refreshLocalFileUi = async () => {
     const nameEl = $('#db-local-file-name');
     const disBtn = $('#btn-disconnect-local-sqlite');
+    const primaryLabelEl = $('#btn-connect-local-label');
     if (!nameEl) return;
     const info = await getConnectedLocalFile();
     if (!isMounted) return;
-    nameEl.textContent = info?.name || 'Tidak ada';
+    nameEl.textContent = info?.name
+      ? `${info.kind === 'directory' ? 'Folder' : 'File'}: ${info.name}`
+      : 'Tidak ada';
+    if (primaryLabelEl) {
+      primaryLabelEl.textContent = info?.name ? 'Ganti Lokasi Lokal' : 'Hubungkan Lokal';
+    }
     disBtn?.classList.toggle('d-none', !info);
   };
-  $('#btn-connect-local-sqlite')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const decision = await guardLocalImportWhileSignedIn('file SQLite lokal');
-    if (decision === 'cancel' || !isMounted) return;
-    const res = await connectLocalSqliteFile();
-    if (!isMounted) return;
-    if (decision === 'overwrite_drive') {
-      await gdrive.saveToDrive({ force: true });
-    }
-    await refreshLocalFileUi();
-    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
-    showAlert(`Terhubung langsung ke ${res.name} (auto-save aktif).`, 'success');
-  }, 'Gagal menghubungkan file SQLite lokal'));
-  $('#btn-connect-local-dir')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const decision = await guardLocalImportWhileSignedIn('folder lokal');
-    if (decision === 'cancel' || !isMounted) return;
-    const res = await connectLocalDirectory();
-    if (!isMounted) return;
-    if (decision === 'overwrite_drive') {
-      await gdrive.saveToDrive({ force: true });
-    }
-    await refreshLocalFileUi();
-    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
-    showAlert(`Terhubung ke folder ${res.name} (SQLite & lampiran tersimpan bersama).`, 'success');
-  }, 'Gagal menghubungkan folder lokal'));
+
+  $('#btn-connect-local')?.addEventListener('click', (e) => {
+    const btnEl = e.currentTarget;
+    runAction(btnEl, async () => {
+      let mode = 'file';
+      if (isDirectoryPickerSupported() && window.Swal?.fire) {
+        const choice = await window.Swal.fire({
+          title: 'Penyimpanan Lokal',
+          html: '<div class="text-start small"><strong>Folder Lokal (Disarankan):</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
+          icon: 'question',
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Pilih Folder',
+          denyButtonText: 'Pilih File .sqlite',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#04a5e5',
+          denyButtonColor: '#6c757d'
+        });
+        if (choice.isConfirmed) mode = 'folder';
+        else if (choice.isDenied) mode = 'file';
+        else return;
+      }
+
+      const isFolder = mode === 'folder';
+      const decision = await guardLocalImportWhileSignedIn(isFolder ? 'folder lokal' : 'file SQLite lokal');
+      if (decision === 'cancel' || !isMounted) return;
+      const res = isFolder ? await connectLocalDirectory() : await connectLocalSqliteFile();
+      if (!isMounted) return;
+      if (decision === 'overwrite_drive') {
+        await gdrive.saveToDrive({ force: true });
+      }
+      await refreshLocalFileUi();
+      window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
+      showAlert(
+        isFolder
+          ? `Terhubung ke folder ${res.name} (SQLite & lampiran tersimpan bersama).`
+          : `Terhubung langsung ke ${res.name} (auto-save aktif).`,
+        'success'
+      );
+    }, 'Gagal menghubungkan penyimpanan lokal');
+  });
   $('#btn-disconnect-local-sqlite')?.addEventListener('click', async () => {
     await disconnectLocalFile();
     await refreshLocalFileUi();
-    showAlert('Koneksi file SQLite lokal diputuskan.', 'info');
+    showAlert('Koneksi penyimpanan lokal diputuskan.', 'info');
   });
   await refreshLocalFileUi();
   $('#btn-reinitialize-sql')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
@@ -576,7 +593,7 @@ export async function mount(container, _params) {
       confirmButtonText: 'Ya, Clear App'
     });
     if (!ok || !isMounted) return;
-    await disconnectLocalFile().catch(() => {});
+    await disconnectLocalFile().catch(() => { });
     if (gdrive.isSignedIn()) {
       gdrive.signOut();
     }
@@ -590,6 +607,7 @@ export async function mount(container, _params) {
     localStorage.removeItem('aruslog_onboarded');
     sessionStorage.clear();
     sessionStorage.setItem('aruslog_force_onboarding', '1');
+    sessionStorage.setItem('aruslog_animate_onboarding', '1');
     showAlert('Data aplikasi di browser berhasil dibersihkan. Silakan pilih penyimpanan.', 'success');
     window.location.hash = '#/onboarding';
   }, 'Gagal membersihkan data aplikasi'));

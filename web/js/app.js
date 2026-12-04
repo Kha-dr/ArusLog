@@ -7,7 +7,7 @@ import { registerWebMCP } from './components/webmcp.js';
 import { initVoice } from './components/voice.js';
 import { renderRouteSkeleton } from './components/skeleton.js';
 import { clearSheetDismissedInSession, closeSheet, initNavSheet, isSheetDismissedInSession, refreshStorageConfigured } from './components/nav-sheet.js';
-import { setLoading, showAlert } from './utils.js';
+import { ensureDashboardAssets, setLoading, showAlert } from './utils.js';
 import { getAuthRelayUrl } from './config.js';
 
 window.showAlert = showAlert;
@@ -43,7 +43,7 @@ const ROUTES = {
     load: () => import('./views/analisis.js')
   },
   '/setting': {
-    title: 'Setting',
+    title: 'Pengaturan',
     load: () => import('./views/setting.js')
   },
   '/attachment': {
@@ -146,9 +146,9 @@ async function syncGoogleAuthButton() {
   const icon = document.createElement('i');
   icon.className = 'fab fa-google';
   const label = document.createElement('span');
-  label.textContent = 'Sign in with Google';
+  label.textContent = 'Masuk dengan Google';
   btn.replaceChildren(icon, label);
-  btn.setAttribute('aria-label', 'Sign in with Google');
+  btn.setAttribute('aria-label', 'Masuk dengan Google');
 }
 
 /**
@@ -228,7 +228,10 @@ async function renderCurrentRoute(isInitial = false) {
   renderRouteSkeleton(container, path);
 
   try {
-    const viewModule = await routeConfig.load();
+    const [viewModule] = await Promise.all([
+      routeConfig.load(),
+      path === '/onboarding' ? Promise.resolve(true) : ensureDashboardAssets().catch(() => false)
+    ]);
     if (token !== routeRenderToken) return;
 
     currentRoutePath = path;
@@ -290,7 +293,7 @@ function initGoogleAuthButton() {
 
     if (!gdrive.isConfigured()) {
       navigate('/setting');
-      showAlert('Masukkan Google Client ID terlebih dahulu di menu Setting.', 'info');
+      showAlert('Masukkan Google Client ID terlebih dahulu di menu Pengaturan.', 'info');
       return;
     }
 
@@ -455,20 +458,6 @@ function initThemeToggle() {
 
 async function bootstrap() {
   document.body.classList.toggle('hide-amounts', localStorage.getItem('aruslog_hide_amounts') === '1');
-  if (window.flatpickr?.localize) {
-    window.flatpickr.localize({
-      weekdays: {
-        shorthand: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
-        longhand: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
-      },
-      months: {
-        shorthand: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
-        longhand: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-      },
-      firstDayOfWeek: 1,
-      rangeSeparator: ' s/d '
-    });
-  }
   initNavbarOutsideClick();
   initNavSheet({
     onBeginCollapse: () => {

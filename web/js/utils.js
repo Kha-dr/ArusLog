@@ -278,6 +278,7 @@ export function parseFlexibleDate(value) {
 
 let pdfJsPromise = null;
 let slimSelectPromise = null;
+let dashboardAssetsPromise = null;
 
 function loadExternalScript(src) {
   return new Promise((resolve, reject) => {
@@ -356,6 +357,60 @@ export async function ensureSlimSelect() {
       });
   }
   return slimSelectPromise;
+}
+
+/**
+ * Lazy-load heavy dashboard libraries (Flatpickr, DataTables, Highcharts)
+ * after storage onboarding is complete or when entering an app view.
+ */
+export async function ensureDashboardAssets() {
+  if (window.flatpickr && window.Highcharts && window.jQuery?.fn?.DataTable) {
+    return true;
+  }
+  if (!dashboardAssetsPromise) {
+    loadExternalStylesheet('https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css');
+    loadExternalStylesheet('https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.1/r-3.0.4/datatables.min.css');
+    loadExternalStylesheet('https://cdn.datatables.net/select/3.0.1/css/select.dataTables.css');
+
+    const flatpickrTask = loadExternalScript('https://cdn.jsdelivr.net/npm/flatpickr')
+      .then(() => loadExternalScript('https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/rangePlugin.js'))
+      .then(() => {
+        if (window.flatpickr?.localize) {
+          window.flatpickr.localize({
+            weekdays: {
+              shorthand: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+              longhand: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+            },
+            months: {
+              shorthand: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+              longhand: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+            },
+            firstDayOfWeek: 1,
+            rangeSeparator: ' s/d '
+          });
+        }
+      });
+
+    const dataTablesTask = loadExternalScript('https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.1/r-3.0.4/datatables.min.js')
+      .then(() => loadExternalScript('https://cdn.datatables.net/select/3.0.1/js/dataTables.select.js'));
+
+    const highchartsTask = loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/highcharts.js')
+      .then(() => Promise.all([
+        loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/treemap.js'),
+        loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/sankey.js'),
+        loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/series-label.js'),
+        loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/exporting.js'),
+        loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/accessibility.js')
+      ]));
+
+    dashboardAssetsPromise = Promise.all([flatpickrTask, dataTablesTask, highchartsTask])
+      .then(() => true)
+      .catch((err) => {
+        dashboardAssetsPromise = null;
+        throw err;
+      });
+  }
+  return dashboardAssetsPromise;
 }
 
 const SESSION_DATE_RANGE_KEY = 'aruslog_date_range';
