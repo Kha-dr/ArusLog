@@ -323,54 +323,47 @@ function initGoogleAuthButton() {
 }
 
 function syncDriveReconnectPill() {
-  const pill = document.getElementById('btn-drive-reconnect');
-  if (!pill) return;
+  const btn = document.getElementById('nav-record-btn');
+  if (!btn) return;
 
-  const shouldShow =
+  const needsSync =
     gdrive.isConfigured() &&
     !gdrive.isSignedIn() &&
     Boolean(gdrive.getUserProfile()) &&
     currentRoutePath !== '/onboarding';
 
-  if (!shouldShow) {
-    pill.classList.add('d-none');
-    pill.classList.remove('d-inline-flex');
-    return;
-  }
-
-  const pending = gdrive.getSyncState().pendingDeltas || 0;
-  const labelEl = pill.querySelector('.drive-reconnect-label');
-  if (labelEl) {
-    labelEl.textContent = pending > 0 ? `Sync Drive (${pending})` : 'Sync Drive';
-  }
-  pill.classList.remove('d-none');
-  pill.classList.add('d-inline-flex');
+  btn.classList.toggle('needs-sync', needsSync);
+  const pending = needsSync ? gdrive.getSyncState().pendingDeltas || 0 : 0;
+  const label = needsSync ? (pending > 0 ? `Sync Drive (${pending})` : 'Sync Drive') : 'Transaksi';
+  btn.dataset.tooltip = label;
+  btn.setAttribute('aria-label', needsSync ? 'Sinkronkan ulang Google Drive' : 'Catat Transaksi');
 }
 
 function initDriveReconnectPill() {
-  const pill = document.getElementById('btn-drive-reconnect');
-  if (!pill) return;
+  const btn = document.getElementById('nav-record-btn');
+  if (!btn) return;
 
   syncDriveReconnectPill();
 
-  pill.addEventListener('click', async () => {
-    const iconEl = pill.querySelector('i');
-    pill.disabled = true;
+  btn.addEventListener('click', async (e) => {
+    if (!btn.classList.contains('needs-sync')) return;
+    e.preventDefault();
+    if (btn.dataset.busy === '1') return;
+    btn.dataset.busy = '1';
+    const iconEl = btn.querySelector('.nav-record-sync-icon');
     iconEl?.classList.add('fa-spin');
     try {
       const res = await signInGoogleWithProtection();
-      await syncGoogleAuthButton();
-      syncDriveReconnectPill();
       if (res?.action !== 'cancelled') {
         showAlert('Google Drive tersinkronisasi.', 'success');
       }
     } catch (err) {
-      await syncGoogleAuthButton();
-      syncDriveReconnectPill();
       showAlert(err?.message || 'Gagal menyambungkan Google Drive.', 'danger');
     } finally {
-      pill.disabled = false;
+      delete btn.dataset.busy;
       iconEl?.classList.remove('fa-spin');
+      await syncGoogleAuthButton();
+      syncDriveReconnectPill();
     }
   });
 
@@ -380,6 +373,8 @@ function initDriveReconnectPill() {
     }
   });
   window.addEventListener('aruslog:db-updated', syncDriveReconnectPill);
+  // Token expiry (~1 hour) fires no event, so re-check periodically while the tab stays open.
+  setInterval(syncDriveReconnectPill, 60_000);
 }
 
 function setupPwaInstall() {
