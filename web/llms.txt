@@ -10,4 +10,4 @@
 ## Integrasi AI & MCP
 - **WebMCP (Browser-native):** Halaman utama mendaftarkan tool `document.modelContext` / `window.webmcp` untuk mencatat, mencari, dan memperbarui transaksi, rekening, kelompok, harta, wishlist, serta grafik analisis dinamis.
 - **Remote MCP Server:** Endpoint MCP terpisah berbasis Cloudflare Workers untuk membaca dan mencatat transaksi ke database SQLite (`aruslog.sqlite`) di Google Drive pengguna.
-- **Repositori:** https://github.com/kha-dr/Uangku
+- **Repositori:** https://github.com/Kha-dr/ArusLog

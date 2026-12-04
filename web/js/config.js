@@ -5,8 +5,8 @@ export const DATATABLE_LENGTH_MENU = [10, 25, 50, 100];
 
 export const APP_CONFIG = {
   name: 'ArusLog',
-  repo: 'https://github.com/kha-dr/Uangku',
-  repoSlug: 'kha-dr/Uangku',
+  repo: 'https://github.com/Kha-dr/ArusLog',
+  repoSlug: 'Kha-dr/ArusLog',
   appUrl: 'https://aruslog.khadr.dev',
   datatable: {
     pageLength: DATATABLE_PAGE_LENGTH,
