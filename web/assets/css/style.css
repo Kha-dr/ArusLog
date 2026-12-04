@@ -303,9 +303,9 @@ a {
 #toast-container {
   position: fixed;
   top: 1rem;
-  right: 1.25rem;
+  right: max(1.25rem, calc((100vw - 1320px) / 2 + 1rem));
   z-index: 9999;
-  @media (orientation: portrait) {
+  @media (orientation: portrait), (max-width: 767.98px) {
     right: 50%;
     transform: translateX(50%);
   }
@@ -1623,6 +1623,30 @@ nav.container-full .navbar[data-sheet-open="true"] .nav-sheet-body {
 
 .nav-sheet-backdrop.is-active {
   pointer-events: auto;
+}
+
+.app-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.95rem;
+  user-select: none;
+}
+
+.app-brand-icon {
+  width: clamp(68px, 7.5vw, 84px);
+  height: clamp(68px, 7.5vw, 84px);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.app-brand-wordmark {
+  font-family: 'Outfit', var(--font-head), sans-serif;
+  font-size: clamp(2.85rem, 6.75vw, 3.65rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--black-color);
 }
 
 .nav-sheet-hero {
