@@ -8,9 +8,9 @@ If you use Google Drive sync, add your site's origin to **Authorized JavaScript 
 
 ### GitHub Pages
 
-1. Enable **Settings → Pages → Source: GitHub Actions**.
-2. Optionally add `GOOGLE_CLIENT_ID` under **Settings → Secrets and variables → Actions**.
-3. Publish a `v*` release (or run `.github/workflows/deploy-pages.yml` manually).
+1. Enable **Settings → Pages → Source: GitHub Actions** (and set a custom domain if needed, matching `web/CNAME`).
+2. Optionally add `GOOGLE_CLIENT_ID` (and `AUTH_RELAY_URL` if using an Auth Relay) under **Settings → Secrets and variables → Actions**.
+3. Push/merge to `main` (or run `.github/workflows/deploy-pages.yml` manually).
 
 ### Cloudflare Pages
 
@@ -31,10 +31,14 @@ Open `http://localhost:3000`.
 
 ## Google Drive Sync Setup
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Drive API**.
-2. On **OAuth consent screen**, add the scope `https://www.googleapis.com/auth/drive.appdata`.
-3. Under **Credentials → Create Credentials → OAuth client ID** (Web application), add your origins under **Authorized JavaScript origins** (e.g. `http://localhost:3000`, `https://<user>.github.io`, `https://<app>.pages.dev`).
-4. Paste the **Client ID** in **Setting** (`#/setting`) inside the app, or set `DEFAULT_GOOGLE_CLIENT_ID` in `web/js/config.js`.
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable **Google Drive API** (`drive.googleapis.com`).
+2. On **Google Auth Platform → Data Access** (OAuth consent screen), add **only** these non-sensitive scopes:
+   - `https://www.googleapis.com/auth/drive.appdata`
+   - `https://www.googleapis.com/auth/userinfo.profile`
+   - `https://www.googleapis.com/auth/userinfo.email`
+   *(Do **not** add `.../auth/drive` or `.../auth/docs` — those are restricted/sensitive and require Google app verification.)*
+3. Under **Clients → Create client → Web application**, add your origins under **Authorized JavaScript origins** (e.g. `http://localhost:3000`, `https://<user>.github.io`, `https://<your-domain>`).
+4. Set `DEFAULT_GOOGLE_CLIENT_ID` in `web/js/config.js` (or `GOOGLE_CLIENT_ID` in GitHub Actions / Cloudflare Pages build env). Optionally set **URL MCP Server** in **Setting** (`#/setting`) if you self-host `mcp-server/`.
 
 ### How Token Refresh Works
 

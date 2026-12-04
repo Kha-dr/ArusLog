@@ -5,7 +5,7 @@
 
 Personal cashflow, multi-account, asset depreciation, and wishlist tracker that runs in your browser with optional Google Drive sync and an MCP server.
 
-[Web App Guide](web/README.md) | [MCP Server Guide](mcp-server/README.md)
+[Web App Guide](web/README.md) | [MCP Server Guide](mcp-server/README.md) | [Legacy v1 (`v1.18.1`)](https://github.com/Kha-dr/ArusLog/tree/v1.18.1)
 
 </div>
 
@@ -32,7 +32,7 @@ Personal cashflow, multi-account, asset depreciation, and wishlist tracker that 
 
 ### Web App (`web/`)
 
-Open **[https://kha-dr.github.io/Uangku/](https://kha-dr.github.io/Uangku/)**.
+Open **[https://arl.khadr.dev/](https://arl.khadr.dev/)**.
 
 To host it yourself or set up your own Google Client ID, see [web/README.md](web/README.md).
 
