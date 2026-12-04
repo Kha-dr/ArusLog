@@ -1,5 +1,13 @@
 import { JENIS_TRANSAKSI } from '../config.js';
-import { escapeHtml, formatID, parseIDNumber, formatDBDate, showAlert, ensureSlimSelect, ensurePdfJs } from '../utils.js';
+import {
+  escapeHtml,
+  formatID,
+  parseIDNumber,
+  formatDBDate,
+  showAlert,
+  ensureSlimSelect,
+  ensurePdfJs
+} from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
 import { uploadAttachment } from '../sync/gdrive.js';
@@ -124,7 +132,7 @@ function rekeningSelectFormater(d) {
   return {
     text: String(d.nama || ''),
     value: String(d.id),
-    html: `<span class="d-flex justify-content-between w-100 me-2"><b>${hartaIcon}&nbsp;${escapeHtml(String(d.nama || '').toUpperCase())}</b><span>${saldoHtml}</span></span>`
+    html: /*html*/ `<span class="d-flex justify-content-between w-100 me-2"><b>${hartaIcon}&nbsp;${escapeHtml(String(d.nama || '').toUpperCase())}</b><span>${saldoHtml}</span></span>`
   };
 }
 
@@ -134,7 +142,9 @@ function debouncePromise(fn, delay = 400) {
     clearTimeout(timer);
     return new Promise((resolve, reject) => {
       timer = setTimeout(() => {
-        Promise.resolve(fn(...args)).then(resolve).catch(reject);
+        Promise.resolve(fn(...args))
+          .then(resolve)
+          .catch(reject);
       }, delay);
     });
   };
@@ -168,11 +178,16 @@ export async function mount(container, params = new URLSearchParams()) {
   }
 
   const isEdit = Boolean(existingTx);
-  const isSellHarta = Boolean(!isEdit && sellHartaTx && sellHartaTx.harta && sellHartaTx.jenis_transaksi === 'Pemasukan');
+  const isSellHarta = Boolean(
+    !isEdit && sellHartaTx && sellHartaTx.harta && sellHartaTx.jenis_transaksi === 'Pemasukan'
+  );
   const sellHartaSisaQty = isSellHarta ? Math.max(0, (Number(sellHartaTx.kuantitas) || 1) - sellHartaSoldQty) : 0;
   const sellHartaBookUnitNow = isSellHarta
     ? (() => {
-        const months = Math.max(0, Math.floor((Date.now() - new Date(sellHartaTx.tanggal).getTime()) / (30.44 * 86400000)));
+        const months = Math.max(
+          0,
+          Math.floor((Date.now() - new Date(sellHartaTx.tanggal).getTime()) / (30.44 * 86400000))
+        );
         return Math.max(1, (Number(sellHartaTx.nominal) || 0) - (Number(sellHartaTx.penyusutan_bunga) || 0) * months);
       })()
     : 0;
@@ -183,7 +198,13 @@ export async function mount(container, params = new URLSearchParams()) {
     if (signal.aborted) return;
   }
 
-  const activeAccounts = accounts.filter((a) => a.aktif || (existingTx && (String(a.id) === String(existingTx.rekening_sumber) || String(a.id) === String(existingTx.rekening_masuk))) || (isSellHarta && String(a.id) === String(sellHartaTx.rekening_masuk)));
+  const activeAccounts = accounts.filter(
+    (a) =>
+      a.aktif ||
+      (existingTx &&
+        (String(a.id) === String(existingTx.rekening_sumber) || String(a.id) === String(existingTx.rekening_masuk))) ||
+      (isSellHarta && String(a.id) === String(sellHartaTx.rekening_masuk))
+  );
   const hartaAccounts = activeAccounts.filter((a) => a.harta);
   const accountMap = new Map(accounts.map((a) => [String(a.id), a]));
   const kelompokNames = [...new Set(kelompokRows.map((k) => k.kelompok).filter(Boolean))];
@@ -192,22 +213,27 @@ export async function mount(container, params = new URLSearchParams()) {
     ? 'Pemasukan'
     : existingTx?.jenis_transaksi && JENIS_TRANSAKSI.includes(existingTx.jenis_transaksi)
       ? existingTx.jenis_transaksi
-      : (params?.get('jenis_transaksi') && JENIS_TRANSAKSI.includes(params.get('jenis_transaksi'))
+      : params?.get('jenis_transaksi') && JENIS_TRANSAKSI.includes(params.get('jenis_transaksi'))
         ? params.get('jenis_transaksi')
-        : JENIS_TRANSAKSI[0]);
+        : JENIS_TRANSAKSI[0];
 
   const defaultTanggal = existingTx?.tanggal || formatDBDate(new Date());
   const rawNominalPrefill = isSellHarta ? sellHartaBookUnitNow : (existingTx?.nominal ?? params?.get('nominal'));
-  const defaultNominal = rawNominalPrefill !== undefined && rawNominalPrefill !== null && rawNominalPrefill !== ''
-    ? formatID(String(rawNominalPrefill).replace('.', ','))
-    : '';
-  const defaultNominalAsing = existingTx?.nominal_asing !== undefined && existingTx?.nominal_asing !== null && Number(existingTx.nominal_asing) !== 0
-    ? formatID(String(existingTx.nominal_asing).replace('.', ','))
-    : '';
-  const defaultKuantitas = isSellHarta ? (sellHartaSisaQty || 1) : (existingTx?.kuantitas ?? 1);
-  const defaultPenyusutan = existingTx?.penyusutan_bunga !== undefined && existingTx?.penyusutan_bunga !== null
-    ? formatID(String(existingTx.penyusutan_bunga).replace('.', ','))
-    : '';
+  const defaultNominal =
+    rawNominalPrefill !== undefined && rawNominalPrefill !== null && rawNominalPrefill !== ''
+      ? formatID(String(rawNominalPrefill).replace('.', ','))
+      : '';
+  const defaultNominalAsing =
+    existingTx?.nominal_asing !== undefined &&
+    existingTx?.nominal_asing !== null &&
+    Number(existingTx.nominal_asing) !== 0
+      ? formatID(String(existingTx.nominal_asing).replace('.', ','))
+      : '';
+  const defaultKuantitas = isSellHarta ? sellHartaSisaQty || 1 : (existingTx?.kuantitas ?? 1);
+  const defaultPenyusutan =
+    existingTx?.penyusutan_bunga !== undefined && existingTx?.penyusutan_bunga !== null
+      ? formatID(String(existingTx.penyusutan_bunga).replace('.', ','))
+      : '';
 
   const existingAttachments = parseAttachmentList(existingTx?.attachment);
   let pendingFiles = [];
@@ -215,9 +241,11 @@ export async function mount(container, params = new URLSearchParams()) {
     pendingFiles = [sharedFile];
   }
 
-  container.innerHTML = `
+  container.innerHTML = /*html*/ `
     <div class="container py-2">
-      ${isEdit || isSellHarta ? `
+      ${
+        isEdit || isSellHarta
+          ? `
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
             <i class="fas ${isSellHarta ? 'fa-hand-holding-dollar' : 'fa-pen-to-square'} me-1"></i>${isSellHarta ? `Jual Aset Harta #${escapeHtml(String(sellHartaTx.id).padStart(4, '0'))} (Sisa ${sellHartaSisaQty} Qty)` : `Edit Transaksi #${escapeHtml(String(existingTx.id).padStart(4, '0'))}`}
@@ -226,7 +254,9 @@ export async function mount(container, params = new URLSearchParams()) {
             <i class="fas fa-arrow-left me-1"></i>Kembali
           </a>
         </div>
-      ` : ''}
+      `
+          : ''
+      }
       <form id="form" method="post" class="row" enctype="multipart/form-data" novalidate>
         <div class="col-lg-8" id="main-group">
           <div class="form-group center-input">
@@ -238,7 +268,7 @@ export async function mount(container, params = new URLSearchParams()) {
           </div>
           <div class="form-group position-relative">
             <label>Barang / Judul</label>
-            <input type="text" class="form-control" placeholder="Barang / Judul" name="barang" autocomplete="off" required value="${escapeHtml(isSellHarta ? (sellHartaTx.barang || '') : (existingTx?.barang || params?.get('barang') || ''))}">
+            <input type="text" class="form-control" placeholder="Barang / Judul" name="barang" autocomplete="off" required value="${escapeHtml(isSellHarta ? sellHartaTx.barang || '' : existingTx?.barang || params?.get('barang') || '')}">
             <div id="barang-suggest-list" class="list-group shadow position-absolute start-0 end-0 d-none" style="z-index: 1040; top: 100%; max-height: 260px; overflow-y: auto; border-radius: 0.95rem;"></div>
           </div>
           <div class="row g-2">
@@ -304,7 +334,9 @@ export async function mount(container, params = new URLSearchParams()) {
               <span class="input-group-text" id="totalasing">Rp.</span>
             </div>
           </div>
-          ${!isEdit ? `
+          ${
+            !isEdit
+              ? `
             <div id="pair-hutang-box" class="border border-primary-subtle rounded-3 p-3 mb-3 d-none">
               <div class="small text-secondary mb-2">
                 <i class="fas fa-info-circle text-primary me-1"></i>Bayar tagihan CC / pokok cicilan pakai Pindah Buku agar tidak double-counting.
@@ -315,7 +347,9 @@ export async function mount(container, params = new URLSearchParams()) {
                 <input type="text" id="pair_hutang_bunga" class="form-control" placeholder="0" inputmode="numeric">
               </div>
             </div>
-          ` : ''}
+          `
+              : ''
+          }
         </div>
         <div class="col-lg-4" id="summary-group">
           <div class="form-group">
@@ -386,7 +420,7 @@ export async function mount(container, params = new URLSearchParams()) {
         const nominalVal = parseIDNumber(FORM.nominal.value);
         const months = Number.parseInt(parseIDNumber(FORM.penyusutan_bunga.value), 10);
         if (months > 0 && Number.isFinite(nominalVal) && nominalVal > 0) {
-          penyusutanPreviewEl.textContent = `Rp ${Math.round(nominalVal / months).toLocaleString('id-ID')}/bln`;
+          penyusutanPreviewEl.textContent = /*css*/ `Rp ${Math.round(nominalVal / months).toLocaleString('id-ID')}/bln`;
         } else {
           penyusutanPreviewEl.textContent = 'Tanpa penyusutan';
         }
@@ -399,9 +433,7 @@ export async function mount(container, params = new URLSearchParams()) {
 
     if (pairHutangBox) {
       const showHutangPair =
-        !isEdit &&
-        FORM.jenis_transaksi.value === 'Pindah Buku' &&
-        Boolean(FORM.rekening_masuk.rekening?.hutang);
+        !isEdit && FORM.jenis_transaksi.value === 'Pindah Buku' && Boolean(FORM.rekening_masuk.rekening?.hutang);
       pairHutangBox.classList.toggle('d-none', !showHutangPair);
       if (!showHutangPair && pairHutangBungaEl) {
         pairHutangBungaEl.value = '';
@@ -534,12 +566,16 @@ export async function mount(container, params = new URLSearchParams()) {
               const rekText = [
                 d.nama_rekening_sumber ? `-${d.nama_rekening_sumber}` : '',
                 d.nama_rekening_masuk ? `+${d.nama_rekening_masuk}` : ''
-              ].filter(Boolean).join(' ');
-              const metaRight = [d.kelompok, d.created_at ? String(d.created_at).slice(0, 10) : ''].filter(Boolean).join(' · ');
+              ]
+                .filter(Boolean)
+                .join(' ');
+              const metaRight = [d.kelompok, d.created_at ? String(d.created_at).slice(0, 10) : '']
+                .filter(Boolean)
+                .join(' · ');
               return {
                 text: `${d.barang}-${d.id}`,
                 value: String(d.id),
-                html: `
+                html: /*html*/ `
                   <div class="w-100 d-flex flex-column gap-1">
                     <div class="d-flex justify-content-between align-items-center gap-2">
                       <strong class="text-truncate">${escapeHtml(d.barang || '')}</strong>
@@ -566,7 +602,7 @@ export async function mount(container, params = new URLSearchParams()) {
     );
   } else {
     const htmlOptions = activeAccounts
-      .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.nama)}</option>`)
+      .map((a) => /*html*/ `<option value="${escapeHtml(a.id)}">${escapeHtml(a.nama)}</option>`)
       .join('');
     FORM.rekening_sumber.insertAdjacentHTML('beforeend', htmlOptions);
     FORM.rekening_masuk.insertAdjacentHTML('beforeend', htmlOptions);
@@ -609,15 +645,7 @@ export async function mount(container, params = new URLSearchParams()) {
   }
 
   function hitung() {
-    const {
-      nominal,
-      nominal_asing,
-      kuantitas,
-      total,
-      total_asing,
-      rekening_sumber,
-      rekening_masuk
-    } = FORM;
+    const { nominal, nominal_asing, kuantitas, total, total_asing, rekening_sumber, rekening_masuk } = FORM;
 
     const qty = Math.max(1, Number.parseFloat(kuantitas.value) || 1);
     const nominalIDR = nominal.value ? parseIDNumber(nominal.value) : null;
@@ -643,12 +671,12 @@ export async function mount(container, params = new URLSearchParams()) {
 
     if (nominalIDR !== null && nominal.value.trim() !== '' && qty) {
       if (sumber) {
-        rekening_sumber_akhir.innerHTML = `
+        rekening_sumber_akhir.innerHTML = /*html*/ `
           <p class="d-flex justify-content-between mb-0 w-100">Saldo Akhir : <b>Rp.${escapeHtml(formatDisplaySaldo(saldoAkhirSumber))}</b></p>
         `;
       }
       if (masuk) {
-        rekening_masuk_akhir.innerHTML = `
+        rekening_masuk_akhir.innerHTML = /*html*/ `
           <p class="d-flex justify-content-between mb-0 w-100">Saldo Akhir : <b>Rp.${escapeHtml(formatDisplaySaldo(saldoAkhirMasuk))}</b></p>
         `;
       }
@@ -656,13 +684,13 @@ export async function mount(container, params = new URLSearchParams()) {
 
     if (nominalAsing !== null && nominal_asing.value.trim() !== '' && qty) {
       if (sumber && sumber.isAsing) {
-        rekening_sumber_akhir.innerHTML = `
+        rekening_sumber_akhir.innerHTML = /*html*/ `
           <p class="d-flex justify-content-between mb-0 w-100">Saldo Akhir : <b>${escapeHtml(formatDisplaySaldo(saldoAkhirSumberAsing))}&nbsp;${escapeHtml(sumber.nominal_asing)}</b></p>
           <small class="d-flex justify-content-end w-100">Rp.&nbsp;${escapeHtml(formatDisplaySaldo(saldoAkhirSumber))}</small>
         `;
       }
       if (masuk && masuk.isAsing) {
-        rekening_masuk_akhir.innerHTML = `
+        rekening_masuk_akhir.innerHTML = /*html*/ `
           <p class="d-flex justify-content-between mb-0 w-100">Saldo Akhir : <b>${escapeHtml(formatDisplaySaldo(saldoAkhirMasukAsing))}&nbsp;${escapeHtml(masuk.nominal_asing)}</b></p>
           <small class="d-flex justify-content-end w-100">Rp.&nbsp;${escapeHtml(formatDisplaySaldo(saldoAkhirMasuk))}</small>
         `;
@@ -673,7 +701,7 @@ export async function mount(container, params = new URLSearchParams()) {
   function updateAsingVisibility() {
     const sumber = FORM.rekening_sumber.rekening;
     const masuk = FORM.rekening_masuk.rekening;
-    const asingRek = sumber?.isAsing ? sumber : (masuk?.isAsing ? masuk : null);
+    const asingRek = sumber?.isAsing ? sumber : masuk?.isAsing ? masuk : null;
     const isAsing = Boolean(asingRek);
 
     FORM.switchStateInput(FORM.nominal_asing, isAsing);
@@ -727,10 +755,7 @@ export async function mount(container, params = new URLSearchParams()) {
     }
 
     FORM.rekening_masuk.rekening = accountMap.get(String(FORM.rekening_masuk.value)) || null;
-    FORM.switchStateInput(
-      FORM.rekening_masuk,
-      jenis === 'Pemasukan' || jenis === 'Pindah Buku' || isHartaPengeluaran
-    );
+    FORM.switchStateInput(FORM.rekening_masuk, jenis === 'Pemasukan' || jenis === 'Pindah Buku' || isHartaPengeluaran);
     FORM.harta.State = state;
     updateAsingVisibility();
     hitung();
@@ -747,7 +772,8 @@ export async function mount(container, params = new URLSearchParams()) {
   function formState(e) {
     const jenis_transaksi = e?.target?.value ?? FORM.jenis_transaksi.value ?? defaultJenis;
     const state = JENIS_TRANSAKSI.map((v) => v === jenis_transaksi);
-    const showHartaToggle = !isSellHarta && state[0] && (hartaAccounts.length > 0 || (isEdit && Boolean(existingTx?.harta)));
+    const showHartaToggle =
+      !isSellHarta && state[0] && (hartaAccounts.length > 0 || (isEdit && Boolean(existingTx?.harta)));
 
     FORM.switchStateInput(FORM.harta, showHartaToggle);
     if (!showHartaToggle) {
@@ -799,23 +825,31 @@ export async function mount(container, params = new URLSearchParams()) {
       existingAttachmentEl.innerHTML = '';
       return;
     }
-    existingAttachmentEl.innerHTML = existingAttachments.map((filename, idx) => `
+    existingAttachmentEl.innerHTML = existingAttachments
+      .map(
+        (filename, idx) => /*html*/ `
       <span class="badge text-bg-light border text-dark d-inline-flex align-items-center gap-2 py-2 px-2">
         <i class="fas fa-paperclip text-secondary"></i>
         <span class="text-truncate" style="max-width: 170px;">${escapeHtml(filename)}</span>
         <button type="button" class="btn-close" style="font-size: 0.65rem;" data-remove-existing="${idx}" aria-label="Hapus lampiran"></button>
       </span>
-    `).join('');
+    `
+      )
+      .join('');
   }
-  existingAttachmentEl?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-remove-existing]');
-    if (!btn) return;
-    const idx = Number.parseInt(btn.getAttribute('data-remove-existing'), 10);
-    if (!Number.isNaN(idx)) {
-      existingAttachments.splice(idx, 1);
-      renderExistingAttachments();
-    }
-  }, { signal });
+  existingAttachmentEl?.addEventListener(
+    'click',
+    (e) => {
+      const btn = e.target.closest('[data-remove-existing]');
+      if (!btn) return;
+      const idx = Number.parseInt(btn.getAttribute('data-remove-existing'), 10);
+      if (!Number.isNaN(idx)) {
+        existingAttachments.splice(idx, 1);
+        renderExistingAttachments();
+      }
+    },
+    { signal }
+  );
   renderExistingAttachments();
 
   // Preview & attachment intake (file input, paste, Share Target)
@@ -830,7 +864,7 @@ export async function mount(container, params = new URLSearchParams()) {
       return;
     }
 
-    infoEl.innerHTML = `<i class="fas fa-paperclip"></i> <b>${files.length}</b> file dipilih`;
+    infoEl.innerHTML = /*html*/ `<i class="fas fa-paperclip"></i> <b>${files.length}</b> file dipilih`;
     infoEl.style.display = 'block';
 
     const file = files[0];
@@ -904,18 +938,26 @@ export async function mount(container, params = new URLSearchParams()) {
   FORM.kuantitas.addEventListener('keyup', hitung, { signal });
 
   [FORM.nominal, FORM.nominal_asing, FORM.penyusutan_bunga].forEach((el) => {
-    el?.addEventListener('input', () => {
-      const formatted = formatID(el.value);
-      if (el.value !== formatted) el.value = formatted;
-      hitung();
-      updatePairedControls();
-    }, { signal });
+    el?.addEventListener(
+      'input',
+      () => {
+        const formatted = formatID(el.value);
+        if (el.value !== formatted) el.value = formatted;
+        hitung();
+        updatePairedControls();
+      },
+      { signal }
+    );
   });
 
-  pairHutangBungaEl?.addEventListener('input', () => {
-    const formatted = formatID(pairHutangBungaEl.value);
-    if (pairHutangBungaEl.value !== formatted) pairHutangBungaEl.value = formatted;
-  }, { signal });
+  pairHutangBungaEl?.addEventListener(
+    'input',
+    () => {
+      const formatted = formatID(pairHutangBungaEl.value);
+      if (pairHutangBungaEl.value !== formatted) pairHutangBungaEl.value = formatted;
+    },
+    { signal }
+  );
 
   // Barang / Judul typeahead autocomplete + quick prefill
   const suggestListEl = container.querySelector('#barang-suggest-list');
@@ -977,12 +1019,15 @@ export async function mount(container, params = new URLSearchParams()) {
       hideSuggest();
       return;
     }
-    suggestListEl.innerHTML = suggestItems.map((d, i) => {
-      const rekText = [
-        d.nama_rekening_sumber ? `-${d.nama_rekening_sumber}` : '',
-        d.nama_rekening_masuk ? `+${d.nama_rekening_masuk}` : ''
-      ].filter(Boolean).join(' ');
-      return `
+    suggestListEl.innerHTML = suggestItems
+      .map((d, i) => {
+        const rekText = [
+          d.nama_rekening_sumber ? `-${d.nama_rekening_sumber}` : '',
+          d.nama_rekening_masuk ? `+${d.nama_rekening_masuk}` : ''
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return /*html*/ `
         <button type="button" class="list-group-item list-group-item-action py-2 px-3${i === suggestIdx ? ' active' : ''}" data-suggest-idx="${i}">
           <div class="d-flex justify-content-between align-items-center gap-2">
             <strong class="text-truncate">${escapeHtml(d.barang || '')}</strong>
@@ -994,68 +1039,89 @@ export async function mount(container, params = new URLSearchParams()) {
           </div>
         </button>
       `;
-    }).join('');
+      })
+      .join('');
     suggestListEl.classList.remove('d-none');
   };
 
   if (!isEdit && !isSellHarta && FORM.barang && suggestListEl) {
-    FORM.barang.addEventListener('input', () => {
-      clearTimeout(suggestTimer);
-      const q = FORM.barang.value.trim();
-      if (q.length < 2) {
-        hideSuggest();
-        return;
-      }
-      suggestTimer = setTimeout(async () => {
-        try {
-          const rows = await transaksiModel.filter({ search: q, limit: 8 });
-          if (signal.aborted) return;
-          suggestItems = (rows || []).filter((r) => !r.harta);
-          suggestIdx = -1;
+    FORM.barang.addEventListener(
+      'input',
+      () => {
+        clearTimeout(suggestTimer);
+        const q = FORM.barang.value.trim();
+        if (q.length < 2) {
+          hideSuggest();
+          return;
+        }
+        suggestTimer = setTimeout(async () => {
+          try {
+            const rows = await transaksiModel.filter({ search: q, limit: 8 });
+            if (signal.aborted) return;
+            suggestItems = (rows || []).filter((r) => !r.harta);
+            suggestIdx = -1;
+            renderSuggestList();
+          } catch {
+            hideSuggest();
+          }
+        }, 240);
+      },
+      { signal }
+    );
+
+    FORM.barang.addEventListener(
+      'keydown',
+      (e) => {
+        if (suggestListEl.classList.contains('d-none') || suggestItems.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          suggestIdx = (suggestIdx + 1) % suggestItems.length;
           renderSuggestList();
-        } catch {
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          suggestIdx = (suggestIdx - 1 + suggestItems.length) % suggestItems.length;
+          renderSuggestList();
+        } else if (e.key === 'Enter' && suggestIdx >= 0) {
+          e.preventDefault();
+          applySuggestItem(suggestItems[suggestIdx]);
+        } else if (e.key === 'Escape') {
           hideSuggest();
         }
-      }, 240);
-    }, { signal });
+      },
+      { signal }
+    );
 
-    FORM.barang.addEventListener('keydown', (e) => {
-      if (suggestListEl.classList.contains('d-none') || suggestItems.length === 0) return;
-      if (e.key === 'ArrowDown') {
+    suggestListEl.addEventListener(
+      'mousedown',
+      (e) => {
+        const btn = e.target.closest('[data-suggest-idx]');
+        if (!btn) return;
         e.preventDefault();
-        suggestIdx = (suggestIdx + 1) % suggestItems.length;
-        renderSuggestList();
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        suggestIdx = (suggestIdx - 1 + suggestItems.length) % suggestItems.length;
-        renderSuggestList();
-      } else if (e.key === 'Enter' && suggestIdx >= 0) {
-        e.preventDefault();
-        applySuggestItem(suggestItems[suggestIdx]);
-      } else if (e.key === 'Escape') {
-        hideSuggest();
-      }
-    }, { signal });
+        const item = suggestItems[Number(btn.dataset.suggestIdx)];
+        applySuggestItem(item);
+      },
+      { signal }
+    );
 
-    suggestListEl.addEventListener('mousedown', (e) => {
-      const btn = e.target.closest('[data-suggest-idx]');
-      if (!btn) return;
-      e.preventDefault();
-      const item = suggestItems[Number(btn.dataset.suggestIdx)];
-      applySuggestItem(item);
-    }, { signal });
-
-    FORM.barang.addEventListener('blur', () => {
-      setTimeout(hideSuggest, 120);
-    }, { signal });
+    FORM.barang.addEventListener(
+      'blur',
+      () => {
+        setTimeout(hideSuggest, 120);
+      },
+      { signal }
+    );
   }
 
-  FORM.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      FORM.requestSubmit();
-    }
-  }, { signal });
+  FORM.addEventListener(
+    'keydown',
+    (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        FORM.requestSubmit();
+      }
+    },
+    { signal }
+  );
 
   if (!isEdit && !isSellHarta) {
     requestAnimationFrame(() => FORM.barang?.focus());
@@ -1107,7 +1173,10 @@ export async function mount(container, params = new URLSearchParams()) {
       if (FORM.kelompok.SlimSelect) {
         const existingOpts = FORM.kelompok.SlimSelect.getData();
         if (!existingOpts.some((o) => o.value === sellHartaTx.kelompok)) {
-          FORM.kelompok.SlimSelect.setData([...existingOpts, { text: sellHartaTx.kelompok, value: sellHartaTx.kelompok }]);
+          FORM.kelompok.SlimSelect.setData([
+            ...existingOpts,
+            { text: sellHartaTx.kelompok, value: sellHartaTx.kelompok }
+          ]);
         }
       }
       setSelectValue(FORM.kelompok, sellHartaTx.kelompok);
@@ -1161,9 +1230,7 @@ export async function mount(container, params = new URLSearchParams()) {
     }
 
     if (parsed.kelompok) {
-      const matched = kelompokNames.find(
-        (k) => k.toLowerCase() === String(parsed.kelompok).trim().toLowerCase()
-      );
+      const matched = kelompokNames.find((k) => k.toLowerCase() === String(parsed.kelompok).trim().toLowerCase());
       const kelVal = matched || String(parsed.kelompok).trim();
       if (FORM.kelompok.SlimSelect) {
         const existingData = FORM.kelompok.SlimSelect.getData();
@@ -1186,255 +1253,258 @@ export async function mount(container, params = new URLSearchParams()) {
   }
 
   // Submit handler
-  FORM.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  FORM.addEventListener(
+    'submit',
+    async (e) => {
+      e.preventDefault();
 
-    const jenis_transaksi = FORM.jenis_transaksi.value;
-    const barang = FORM.barang.value.trim();
-    const kelompok = FORM.kelompok.value.trim() || null;
-    const nominal = parseIDNumber(FORM.nominal.value);
-    const kuantitasRaw = Number.parseFloat(FORM.kuantitas.value);
-    const kuantitas = Number.isFinite(kuantitasRaw) && kuantitasRaw > 0 ? kuantitasRaw : 1;
-    const tanggal = FORM.tanggal.value.trim() || formatDBDate(new Date());
-    const harta = FORM.harta.checked;
-    const rutin = FORM.rutin.checked;
-    const penyusutan_bunga = harta ? parseIDNumber(FORM.penyusutan_bunga.value) : 0;
-    const relasiRaw = String(FORM.relasi_transaksi.value || '').trim();
-    const relasi_transaksi = relasiRaw ? Number.parseInt(relasiRaw, 10) : null;
-    const keterangan = FORM.keterangan.value.trim() || null;
+      const jenis_transaksi = FORM.jenis_transaksi.value;
+      const barang = FORM.barang.value.trim();
+      const kelompok = FORM.kelompok.value.trim() || null;
+      const nominal = parseIDNumber(FORM.nominal.value);
+      const kuantitasRaw = Number.parseFloat(FORM.kuantitas.value);
+      const kuantitas = Number.isFinite(kuantitasRaw) && kuantitasRaw > 0 ? kuantitasRaw : 1;
+      const tanggal = FORM.tanggal.value.trim() || formatDBDate(new Date());
+      const harta = FORM.harta.checked;
+      const rutin = FORM.rutin.checked;
+      const penyusutan_bunga = harta ? parseIDNumber(FORM.penyusutan_bunga.value) : 0;
+      const relasiRaw = String(FORM.relasi_transaksi.value || '').trim();
+      const relasi_transaksi = relasiRaw ? Number.parseInt(relasiRaw, 10) : null;
+      const keterangan = FORM.keterangan.value.trim() || null;
 
-    const isHartaPair = !isEdit && !isSellHarta && jenis_transaksi === 'Pengeluaran' && harta;
-    const needsSumber = jenis_transaksi === 'Pengeluaran' || jenis_transaksi === 'Pindah Buku' || isSellHarta;
-    const needsMasuk = jenis_transaksi === 'Pemasukan' || jenis_transaksi === 'Pindah Buku' || isHartaPair;
-    const rekening_sumber = needsSumber && FORM.rekening_sumber.value
-      ? Number.parseInt(FORM.rekening_sumber.value, 10)
-      : null;
-    const rekening_masuk = needsMasuk && FORM.rekening_masuk.value
-      ? Number.parseInt(FORM.rekening_masuk.value, 10)
-      : null;
+      const isHartaPair = !isEdit && !isSellHarta && jenis_transaksi === 'Pengeluaran' && harta;
+      const needsSumber = jenis_transaksi === 'Pengeluaran' || jenis_transaksi === 'Pindah Buku' || isSellHarta;
+      const needsMasuk = jenis_transaksi === 'Pemasukan' || jenis_transaksi === 'Pindah Buku' || isHartaPair;
+      const rekening_sumber =
+        needsSumber && FORM.rekening_sumber.value ? Number.parseInt(FORM.rekening_sumber.value, 10) : null;
+      const rekening_masuk =
+        needsMasuk && FORM.rekening_masuk.value ? Number.parseInt(FORM.rekening_masuk.value, 10) : null;
 
-    const nominal_asing = !FORM.nominal_asing.disabled ? parseIDNumber(FORM.nominal_asing.value) : 0;
+      const nominal_asing = !FORM.nominal_asing.disabled ? parseIDNumber(FORM.nominal_asing.value) : 0;
 
-    if (!barang) {
-      showAlert('Barang / Judul wajib diisi.', 'warning');
-      return;
-    }
-    if (needsSumber && !rekening_sumber) {
-      showAlert('Pilih Rekening Sumber.', 'warning');
-      return;
-    }
-    if (needsMasuk && !rekening_masuk) {
-      showAlert(isHartaPair ? 'Pilih Rekening Aset Harta.' : 'Pilih Rekening Masuk.', 'warning');
-      return;
-    }
-    if (rutin && !kelompok) {
-      showAlert('Kelompok transaksi wajib diisi untuk transaksi rutin.', 'warning');
-      return;
-    }
-    if (isHartaPair) {
-      const mAcc = accountMap.get(String(rekening_masuk));
-      if (!mAcc?.harta) {
-        showAlert('Rekening Masuk harus bertipe Aset Harta.', 'warning');
+      if (!barang) {
+        showAlert('Barang / Judul wajib diisi.', 'warning');
         return;
       }
-    }
-    if (jenis_transaksi === 'Pindah Buku') {
-      const sAcc = accountMap.get(String(rekening_sumber));
-      const mAcc = accountMap.get(String(rekening_masuk));
-      if (rekening_sumber === rekening_masuk) {
-        showAlert('Tidak bisa pindah buku sama rekening.', 'warning');
+      if (needsSumber && !rekening_sumber) {
+        showAlert('Pilih Rekening Sumber.', 'warning');
         return;
       }
-      if (sAcc?.harta || mAcc?.harta) {
-        showAlert('Rekening Aset Harta tidak boleh langsung pindah buku.', 'warning');
+      if (needsMasuk && !rekening_masuk) {
+        showAlert(isHartaPair ? 'Pilih Rekening Aset Harta.' : 'Pilih Rekening Masuk.', 'warning');
         return;
       }
-      if (sAcc?.isAsing && mAcc?.isAsing && sAcc.nominal_asing !== mAcc.nominal_asing) {
-        showAlert('Tidak bisa pindah buku antar rekening dengan jenis uang asing berbeda.', 'warning');
+      if (rutin && !kelompok) {
+        showAlert('Kelompok transaksi wajib diisi untuk transaksi rutin.', 'warning');
         return;
       }
-    }
-    if (isSellHarta) {
-      if (sellHartaSisaQty <= 0) {
-        showAlert('Stok aset harta ini sudah habis (0 Qty).', 'warning');
-        return;
-      }
-      if (kuantitas > sellHartaSisaQty) {
-        showAlert(`Kuantitas jual melebihi sisa aset (${sellHartaSisaQty} Qty).`, 'warning');
-        return;
-      }
-      const mAcc = accountMap.get(String(rekening_masuk));
-      if (mAcc?.harta) {
-        showAlert('Pilih rekening kas/bank (non-harta) untuk Rekening Masuk.', 'warning');
-        return;
-      }
-    }
-    if (!Number.isFinite(nominal) || nominal <= 0) {
-      showAlert('Nominal harus lebih besar dari 0.', 'warning');
-      return;
-    }
-
-    const usePairHarta = isHartaPair && Boolean(rekening_masuk);
-
-    const usePairHutangBunga =
-      !isEdit &&
-      pairHutangBox &&
-      !pairHutangBox.classList.contains('d-none') &&
-      parseIDNumber(pairHutangBungaEl?.value || '') > 0;
-    const bungaNominal = usePairHutangBunga ? parseIDNumber(pairHutangBungaEl.value) : 0;
-
-    const submitBtn = FORM.record;
-    submitBtn.disabled = true;
-    submitBtn.value = 'Memproses...';
-
-    try {
-      const uploadedNames = [];
-      for (const file of pendingFiles) {
-        const targetName = generateAttachmentFilename(file.name);
-        const savedName = await uploadAttachment(targetName, file);
-        uploadedNames.push(savedName);
-      }
-
-      const allAttachments = [...existingAttachments, ...uploadedNames];
-      const attachment = allAttachments.length === 0
-        ? null
-        : allAttachments.length === 1
-          ? allAttachments[0]
-          : JSON.stringify(allAttachments);
-
-      const payload = {
-        jenis_transaksi,
-        harta,
-        rutin,
-        barang,
-        kelompok,
-        rekening_sumber,
-        rekening_masuk,
-        nominal,
-        nominal_asing,
-        kuantitas,
-        penyusutan_bunga,
-        tanggal,
-        relasi_transaksi,
-        attachment,
-        keterangan,
-        review: existingTx?.review ?? null
-      };
-
-      if (isEdit) {
-        await transaksiModel.updateTransaksi(existingTx.id, payload);
-        showAlert(`Transaksi #${String(existingTx.id).padStart(4, '0')} berhasil diperbarui.`, 'success');
-      } else {
-        const now = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
-        const created_at = `${formatDBDate(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-
-        if (isSellHarta) {
-          await transaksiModel.insertBatch([
-            {
-              jenis_transaksi: 'Pengeluaran',
-              harta: true,
-              rutin: false,
-              barang: sellHartaTx.barang || barang,
-              kelompok,
-              rekening_sumber: sellHartaTx.rekening_masuk,
-              rekening_masuk: null,
-              nominal: sellHartaBookUnitNow,
-              nominal_asing: 0,
-              kuantitas,
-              penyusutan_bunga: 0,
-              tanggal,
-              relasi_transaksi: sellHartaTx.id,
-              attachment: null,
-              keterangan: keterangan || `Penjualan aset #${sellHartaTx.id}`,
-              review: null,
-              created_at
-            },
-            {
-              jenis_transaksi: 'Pemasukan',
-              harta: false,
-              rutin: false,
-              barang,
-              kelompok,
-              rekening_sumber: null,
-              rekening_masuk,
-              nominal,
-              nominal_asing,
-              kuantitas,
-              penyusutan_bunga: 0,
-              tanggal,
-              relasi_transaksi: '#1',
-              attachment,
-              keterangan,
-              review: null,
-              created_at
-            }
-          ]);
-          showAlert('Penjualan aset harta berhasil dicatat.', 'success');
-        } else if (usePairHarta) {
-          const months = Number.parseInt(parseIDNumber(FORM.penyusutan_bunga.value), 10) || 0;
-          const monthlyDepr = months > 0 ? Math.round(nominal / months) : 0;
-          await transaksiModel.insertBatch([
-            { ...payload, rekening_masuk: null, harta: false, penyusutan_bunga: 0, created_at },
-            {
-              jenis_transaksi: 'Pemasukan',
-              harta: true,
-              rutin: false,
-              barang,
-              kelompok,
-              rekening_sumber: null,
-              rekening_masuk,
-              nominal,
-              nominal_asing,
-              kuantitas,
-              penyusutan_bunga: monthlyDepr,
-              tanggal,
-              relasi_transaksi: '#1',
-              attachment: null,
-              keterangan,
-              review: null,
-              created_at
-            }
-          ]);
-          showAlert('Transaksi & Aset Harta berhasil disimpan.', 'success');
-        } else if (usePairHutangBunga) {
-          await transaksiModel.insertBatch([
-            { ...payload, created_at },
-            {
-              jenis_transaksi: 'Pengeluaran',
-              harta: false,
-              rutin,
-              barang: `Bunga / Admin - ${barang}`,
-              kelompok,
-              rekening_sumber,
-              rekening_masuk: null,
-              nominal: bungaNominal,
-              nominal_asing: 0,
-              kuantitas: 1,
-              penyusutan_bunga: 0,
-              tanggal,
-              relasi_transaksi: '#1',
-              attachment: null,
-              keterangan,
-              review: null,
-              created_at
-            }
-          ]);
-          showAlert('Pembayaran pokok & bunga/admin berhasil disimpan.', 'success');
-        } else {
-          await transaksiModel.insertTransaksi({ ...payload, created_at });
-          showAlert('Transaksi berhasil disimpan.', 'success');
+      if (isHartaPair) {
+        const mAcc = accountMap.get(String(rekening_masuk));
+        if (!mAcc?.harta) {
+          showAlert('Rekening Masuk harus bertipe Aset Harta.', 'warning');
+          return;
         }
       }
+      if (jenis_transaksi === 'Pindah Buku') {
+        const sAcc = accountMap.get(String(rekening_sumber));
+        const mAcc = accountMap.get(String(rekening_masuk));
+        if (rekening_sumber === rekening_masuk) {
+          showAlert('Tidak bisa pindah buku sama rekening.', 'warning');
+          return;
+        }
+        if (sAcc?.harta || mAcc?.harta) {
+          showAlert('Rekening Aset Harta tidak boleh langsung pindah buku.', 'warning');
+          return;
+        }
+        if (sAcc?.isAsing && mAcc?.isAsing && sAcc.nominal_asing !== mAcc.nominal_asing) {
+          showAlert('Tidak bisa pindah buku antar rekening dengan jenis uang asing berbeda.', 'warning');
+          return;
+        }
+      }
+      if (isSellHarta) {
+        if (sellHartaSisaQty <= 0) {
+          showAlert('Stok aset harta ini sudah habis (0 Qty).', 'warning');
+          return;
+        }
+        if (kuantitas > sellHartaSisaQty) {
+          showAlert(`Kuantitas jual melebihi sisa aset (${sellHartaSisaQty} Qty).`, 'warning');
+          return;
+        }
+        const mAcc = accountMap.get(String(rekening_masuk));
+        if (mAcc?.harta) {
+          showAlert('Pilih rekening kas/bank (non-harta) untuk Rekening Masuk.', 'warning');
+          return;
+        }
+      }
+      if (!Number.isFinite(nominal) || nominal <= 0) {
+        showAlert('Nominal harus lebih besar dari 0.', 'warning');
+        return;
+      }
 
-      window.location.hash = '#/transactions';
-    } catch (err) {
-      console.error('Gagal menyimpan transaksi:', err);
-      showAlert(err?.message || 'Gagal menyimpan transaksi.', 'danger');
-      submitBtn.disabled = false;
-      submitBtn.value = isEdit ? 'Perbarui Transaksi' : 'Catat Transaksi';
-    }
-  }, { signal });
+      const usePairHarta = isHartaPair && Boolean(rekening_masuk);
+
+      const usePairHutangBunga =
+        !isEdit &&
+        pairHutangBox &&
+        !pairHutangBox.classList.contains('d-none') &&
+        parseIDNumber(pairHutangBungaEl?.value || '') > 0;
+      const bungaNominal = usePairHutangBunga ? parseIDNumber(pairHutangBungaEl.value) : 0;
+
+      const submitBtn = FORM.record;
+      submitBtn.disabled = true;
+      submitBtn.value = 'Memproses...';
+
+      try {
+        const uploadedNames = [];
+        for (const file of pendingFiles) {
+          const targetName = generateAttachmentFilename(file.name);
+          const savedName = await uploadAttachment(targetName, file);
+          uploadedNames.push(savedName);
+        }
+
+        const allAttachments = [...existingAttachments, ...uploadedNames];
+        const attachment =
+          allAttachments.length === 0
+            ? null
+            : allAttachments.length === 1
+              ? allAttachments[0]
+              : JSON.stringify(allAttachments);
+
+        const payload = {
+          jenis_transaksi,
+          harta,
+          rutin,
+          barang,
+          kelompok,
+          rekening_sumber,
+          rekening_masuk,
+          nominal,
+          nominal_asing,
+          kuantitas,
+          penyusutan_bunga,
+          tanggal,
+          relasi_transaksi,
+          attachment,
+          keterangan,
+          review: existingTx?.review ?? null
+        };
+
+        if (isEdit) {
+          await transaksiModel.updateTransaksi(existingTx.id, payload);
+          showAlert(`Transaksi #${String(existingTx.id).padStart(4, '0')} berhasil diperbarui.`, 'success');
+        } else {
+          const now = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          const created_at = `${formatDBDate(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+          if (isSellHarta) {
+            await transaksiModel.insertBatch([
+              {
+                jenis_transaksi: 'Pengeluaran',
+                harta: true,
+                rutin: false,
+                barang: sellHartaTx.barang || barang,
+                kelompok,
+                rekening_sumber: sellHartaTx.rekening_masuk,
+                rekening_masuk: null,
+                nominal: sellHartaBookUnitNow,
+                nominal_asing: 0,
+                kuantitas,
+                penyusutan_bunga: 0,
+                tanggal,
+                relasi_transaksi: sellHartaTx.id,
+                attachment: null,
+                keterangan: keterangan || `Penjualan aset #${sellHartaTx.id}`,
+                review: null,
+                created_at
+              },
+              {
+                jenis_transaksi: 'Pemasukan',
+                harta: false,
+                rutin: false,
+                barang,
+                kelompok,
+                rekening_sumber: null,
+                rekening_masuk,
+                nominal,
+                nominal_asing,
+                kuantitas,
+                penyusutan_bunga: 0,
+                tanggal,
+                relasi_transaksi: '#1',
+                attachment,
+                keterangan,
+                review: null,
+                created_at
+              }
+            ]);
+            showAlert('Penjualan aset harta berhasil dicatat.', 'success');
+          } else if (usePairHarta) {
+            const months = Number.parseInt(parseIDNumber(FORM.penyusutan_bunga.value), 10) || 0;
+            const monthlyDepr = months > 0 ? Math.round(nominal / months) : 0;
+            await transaksiModel.insertBatch([
+              { ...payload, rekening_masuk: null, harta: false, penyusutan_bunga: 0, created_at },
+              {
+                jenis_transaksi: 'Pemasukan',
+                harta: true,
+                rutin: false,
+                barang,
+                kelompok,
+                rekening_sumber: null,
+                rekening_masuk,
+                nominal,
+                nominal_asing,
+                kuantitas,
+                penyusutan_bunga: monthlyDepr,
+                tanggal,
+                relasi_transaksi: '#1',
+                attachment: null,
+                keterangan,
+                review: null,
+                created_at
+              }
+            ]);
+            showAlert('Transaksi & Aset Harta berhasil disimpan.', 'success');
+          } else if (usePairHutangBunga) {
+            await transaksiModel.insertBatch([
+              { ...payload, created_at },
+              {
+                jenis_transaksi: 'Pengeluaran',
+                harta: false,
+                rutin,
+                barang: `Bunga / Admin - ${barang}`,
+                kelompok,
+                rekening_sumber,
+                rekening_masuk: null,
+                nominal: bungaNominal,
+                nominal_asing: 0,
+                kuantitas: 1,
+                penyusutan_bunga: 0,
+                tanggal,
+                relasi_transaksi: '#1',
+                attachment: null,
+                keterangan,
+                review: null,
+                created_at
+              }
+            ]);
+            showAlert('Pembayaran pokok & bunga/admin berhasil disimpan.', 'success');
+          } else {
+            await transaksiModel.insertTransaksi({ ...payload, created_at });
+            showAlert('Transaksi berhasil disimpan.', 'success');
+          }
+        }
+
+        window.location.hash = '#/transactions';
+      } catch (err) {
+        console.error('Gagal menyimpan transaksi:', err);
+        showAlert(err?.message || 'Gagal menyimpan transaksi.', 'danger');
+        submitBtn.disabled = false;
+        submitBtn.value = isEdit ? 'Perbarui Transaksi' : 'Catat Transaksi';
+      }
+    },
+    { signal }
+  );
 }
 
 export function unmount() {

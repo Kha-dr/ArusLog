@@ -1,13 +1,38 @@
-import { escapeHtml, formatIDR, formatDBDate, showAlert, attachDateRangePresets, getSessionDateRange, setSessionDateRange, ensureSlimSelect } from '../utils.js';
+import {
+  escapeHtml,
+  formatIDR,
+  formatDBDate,
+  showAlert,
+  attachDateRangePresets,
+  getSessionDateRange,
+  setSessionDateRange,
+  ensureSlimSelect
+} from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import { db } from '../db/client.js';
 
 const PRESET_STORAGE_KEY = 'aruslog_analisis_presets_v1';
 const CSV_COLS = [
-  'id', 'tanggal', 'jenis_transaksi', 'harta', 'barang', 'rekening_sumber',
-  'nama_rekening_sumber', 'rekening_masuk', 'nama_rekening_masuk', 'nominal',
-  'nominal_asing', 'kuantitas', 'penyusutan_bunga', 'rutin', 'kelompok',
-  'relasi_transaksi', 'attachment', 'keterangan', 'review', 'created_at'
+  'id',
+  'tanggal',
+  'jenis_transaksi',
+  'harta',
+  'barang',
+  'rekening_sumber',
+  'nama_rekening_sumber',
+  'rekening_masuk',
+  'nama_rekening_masuk',
+  'nominal',
+  'nominal_asing',
+  'kuantitas',
+  'penyusutan_bunga',
+  'rutin',
+  'kelompok',
+  'relasi_transaksi',
+  'attachment',
+  'keterangan',
+  'review',
+  'created_at'
 ];
 
 const quoteCSV = (v) => {
@@ -94,12 +119,7 @@ const ANALISIS_CSS = `
     padding: 0.6rem 0.85rem;
   }
 `;
-const WEBMCP_ANALISIS_TOOL_NAMES = [
-  'get_raw_transactions',
-  'transform_data',
-  'update_chart_config',
-  'delete_chart'
-];
+const WEBMCP_ANALISIS_TOOL_NAMES = ['get_raw_transactions', 'transform_data', 'update_chart_config', 'delete_chart'];
 
 let isMounted = false;
 let rootContainer = null;
@@ -206,18 +226,21 @@ function renderKelompokTreemap(compsRows) {
     }))
     .filter((p) => p.value > 0);
   if (data.length === 0) {
-    containerEl.innerHTML = '<div class="text-muted text-center py-5 small">Tidak ada data pengeluaran pada rentang ini.</div>';
+    containerEl.innerHTML =
+      '<div class="text-muted text-center py-5 small">Tidak ada data pengeluaran pada rentang ini.</div>';
     return;
   }
   treemapChart = window.Highcharts.chart(containerEl, {
     chart: { type: 'treemap', backgroundColor: 'transparent', plotBackgroundColor: 'transparent', height: 340 },
     credits: { enabled: false },
     tooltip: { pointFormat: '<b>{point.name}</b>: Rp {point.value:,.0f}' },
-    series: [{
-      type: 'treemap',
-      layoutAlgorithm: 'squarified',
-      data
-    }],
+    series: [
+      {
+        type: 'treemap',
+        layoutAlgorithm: 'squarified',
+        data
+      }
+    ],
     title: false
   });
 }
@@ -409,9 +432,7 @@ function refreshPresetSelect(selectedName = '') {
   const names = Object.keys(presets);
   selectEl.innerHTML =
     '<option value="">Preset tersimpan...</option>' +
-    names
-      .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
-      .join('');
+    names.map((name) => /*html*/ `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
 
   if (selectedName && Object.hasOwn(presets, selectedName)) {
     selectEl.value = selectedName;
@@ -545,13 +566,13 @@ function handlePresetLoad() {
       ? preset.charts
       : preset.options || preset.optionsBuilder
         ? [
-          {
-            target: DEFAULT_CHART_TARGET,
-            code: preset.code || null,
-            optionsBuilder: preset.optionsBuilder || null,
-            options: preset.options || null
-          }
-        ]
+            {
+              target: DEFAULT_CHART_TARGET,
+              code: preset.code || null,
+              optionsBuilder: preset.optionsBuilder || null,
+              options: preset.options || null
+            }
+          ]
         : [];
 
   if (chartList.length === 0) return;
@@ -652,7 +673,7 @@ function renderSummaryKpis(rows) {
     netEl.textContent = formatIDR(net);
     netEl.className = `fs-5 fw-bold ${net >= 0 ? 'text-success' : 'text-danger'}`;
   }
-  if (countEl) countEl.textContent = `${countKeluar} pengeluaran / ${rows.length} total`;
+  if (countEl) countEl.textContent = /*css*/ `${countKeluar} pengeluaran / ${rows.length} total`;
 }
 
 function renderKelompokChart(spendingRows) {
@@ -690,7 +711,7 @@ function renderKelompokChart(spendingRows) {
     credits: { enabled: false },
     tooltip: {
       pointFormatter() {
-        return `<span style="color:${this.color}">\u25CF</span> <b>${formatIDR(this.y)}</b> (${this.percentage.toFixed(1)}%)<br/>`;
+        return /*html*/ `<span style="color:${this.color}">\u25CF</span> <b>${formatIDR(this.y)}</b> (${this.percentage.toFixed(1)}%)<br/>`;
       }
     },
     plotOptions: {
@@ -704,10 +725,12 @@ function renderKelompokChart(spendingRows) {
         }
       }
     },
-    series: [{
-      name: 'Pengeluaran',
-      data
-    }]
+    series: [
+      {
+        name: 'Pengeluaran',
+        data
+      }
+    ]
   });
 }
 
@@ -875,7 +898,7 @@ function renderTopItemsTable(spendingRows) {
     .slice(0, 10);
 
   if (topItems.length === 0) {
-    tbody.innerHTML = `
+    tbody.innerHTML = /*html*/ `
       <tr>
         <td colspan="4" class="text-center text-muted py-4">Tidak ada pengeluaran pada rentang tanggal ini.</td>
       </tr>
@@ -890,7 +913,7 @@ function renderTopItemsTable(spendingRows) {
         : '<span class="badge bg-body-secondary text-body border ms-1">Non-Rutin</span>';
       const kelompok = item.kelompok && String(item.kelompok).trim() ? item.kelompok : 'Lainnya';
 
-      return `
+      return /*html*/ `
       <tr>
         <td class="text-muted fw-semibold">${idx + 1}</td>
         <td>
@@ -945,7 +968,9 @@ async function refreshData() {
 }
 
 function parseYmdToDate(ymd) {
-  const [y, m, d] = String(ymd || '').split('-').map(Number);
+  const [y, m, d] = String(ymd || '')
+    .split('-')
+    .map(Number);
   if (!y || !m || !d) return new Date();
   return new Date(y, m - 1, d);
 }
@@ -1158,8 +1183,7 @@ function createWebMCPAnalyticsTools() {
           },
           optionsBuilder: {
             type: 'string',
-            description:
-              'Body fungsi JS menerima `(graphData, rawData)` dan mengembalikan objek Highcharts.Options.'
+            description: 'Body fungsi JS menerima `(graphData, rawData)` dan mengembalikan objek Highcharts.Options.'
           }
         }
       },
@@ -1260,9 +1284,8 @@ function createWebMCPAnalyticsTools() {
         const guardError = ensureMounted();
         if (guardError) return guardError;
 
-        const rawTarget = params && params.target !== undefined && params.target !== null
-          ? String(params.target).trim()
-          : '';
+        const rawTarget =
+          params && params.target !== undefined && params.target !== null ? String(params.target).trim() : '';
 
         if (!rawTarget) {
           destroyDynamicCharts({ resetDom: true });
@@ -1344,7 +1367,7 @@ function unregisterWebMCPAnalytics() {
   if (mc && typeof mc.unregisterTool === 'function') {
     for (const name of WEBMCP_ANALISIS_TOOL_NAMES) {
       try {
-        Promise.resolve(mc.unregisterTool(name)).catch(() => { });
+        Promise.resolve(mc.unregisterTool(name)).catch(() => {});
       } catch {
         // Ignore unregister errors
       }
@@ -1367,7 +1390,7 @@ function unregisterWebMCPAnalytics() {
 }
 
 function buildSkeletonHtml() {
-  return `
+  return /*html*/ `
     <div class="container py-3">
       <!-- Hero Summary & Date Range Selector -->
       <div class="card analisis-card rounded-4 overflow-hidden mb-3">
@@ -1554,11 +1577,7 @@ export async function mount(container, _params) {
   initDatePicker();
   bindDynamicChartEvents(signal);
 
-  const [, ,] = await Promise.all([
-    ensureSlimSelect().catch(() => false),
-    loadPresets(),
-    refreshData()
-  ]);
+  const [, ,] = await Promise.all([ensureSlimSelect().catch(() => false), loadPresets(), refreshData()]);
   if (!isMounted || signal.aborted) return;
   const presetSelectEl = container.querySelector('#preset-select');
   if (presetSelectEl && window.SlimSelect) {
@@ -1573,25 +1592,32 @@ export async function mount(container, _params) {
   }
 
   const csvBtn = container.querySelector('#btn-download-csv');
-  csvBtn?.addEventListener('click', async () => {
-    if (!currentStartDate || !currentEndDate) {
-      showAlert('Silakan pilih rentang tanggal terlebih dahulu.', 'warning');
-      return;
-    }
-    csvBtn.disabled = true;
-    try {
-      const rows = await transaksiModel.getInRange(currentStartDate, currentEndDate);
-      if (!isMounted || signal.aborted) return;
-      const lines = ['sep=,', CSV_COLS.map(quoteCSV).join(',')];
-      for (const r of rows || []) lines.push(CSV_COLS.map((c) => quoteCSV(r[c])).join(','));
-      downloadCsvBlob(new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }), `aruslog_export_${formatCsvStamp()}.csv`);
-      showAlert(`Berhasil mengekspor ${rows?.length || 0} transaksi ke CSV.`, 'success');
-    } catch (err) {
-      showAlert(`Gagal mengekspor CSV: ${err?.message || err}`, 'danger');
-    } finally {
-      if (isMounted) csvBtn.disabled = false;
-    }
-  }, { signal });
+  csvBtn?.addEventListener(
+    'click',
+    async () => {
+      if (!currentStartDate || !currentEndDate) {
+        showAlert('Silakan pilih rentang tanggal terlebih dahulu.', 'warning');
+        return;
+      }
+      csvBtn.disabled = true;
+      try {
+        const rows = await transaksiModel.getInRange(currentStartDate, currentEndDate);
+        if (!isMounted || signal.aborted) return;
+        const lines = ['sep=,', CSV_COLS.map(quoteCSV).join(',')];
+        for (const r of rows || []) lines.push(CSV_COLS.map((c) => quoteCSV(r[c])).join(','));
+        downloadCsvBlob(
+          new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }),
+          `aruslog_export_${formatCsvStamp()}.csv`
+        );
+        showAlert(`Berhasil mengekspor ${rows?.length || 0} transaksi ke CSV.`, 'success');
+      } catch (err) {
+        showAlert(`Gagal mengekspor CSV: ${err?.message || err}`, 'danger');
+      } finally {
+        if (isMounted) csvBtn.disabled = false;
+      }
+    },
+    { signal }
+  );
   refreshPresetSelect();
   renderLog();
   registerWebMCPAnalytics();

@@ -25,16 +25,17 @@ function parseAttachmentList(raw) {
 }
 
 function generateAttachmentFilename(originalName) {
-  const cleaned = String(originalName || 'file')
-    .trim()
-    .replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
+  const cleaned =
+    String(originalName || 'file')
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
   const ts = Date.now();
   const rand = Math.random().toString(36).slice(2, 7);
   return `${ts}_${rand}_${cleaned}`;
 }
 
 function renderErrorCard(container, message) {
-  container.innerHTML = `
+  container.innerHTML = /*html*/ `
     <div class="container d-flex align-items-center justify-content-center py-5">
       <div class="card shadow border-0 p-4 rounded-4" style="max-width: 420px; width: 100%;">
         <div class="card-body text-center">
@@ -74,7 +75,7 @@ export async function mount(container, params = new URLSearchParams()) {
 
   const formattedId = String(tx.id).padStart(4, '0');
 
-  container.innerHTML = `
+  container.innerHTML = /*html*/ `
     <div class="container d-flex align-items-center justify-content-center py-5">
       <div class="card shadow border-0 p-4 rounded-4" style="max-width: 420px; width: 100%;">
         <div class="card-body text-center">
@@ -118,66 +119,66 @@ export async function mount(container, params = new URLSearchParams()) {
   const uploadSection = container.querySelector('#upload-section');
   const successSection = container.querySelector('#success-section');
 
-  fileInput?.addEventListener('change', async () => {
-    const files = Array.from(fileInput.files || []);
-    if (files.length === 0) return;
+  fileInput?.addEventListener(
+    'change',
+    async () => {
+      const files = Array.from(fileInput.files || []);
+      if (files.length === 0) return;
 
-    const originalBtnHtml = selectBtn.innerHTML;
-    selectBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Mengunggah ${files.length} file...`;
-    selectBtn.classList.add('disabled');
-    uploadAlert?.classList.add('d-none');
+      const originalBtnHtml = selectBtn.innerHTML;
+      selectBtn.innerHTML = /*html*/ `<span class="spinner-border spinner-border-sm me-1"></span> Mengunggah ${files.length} file...`;
+      selectBtn.classList.add('disabled');
+      uploadAlert?.classList.add('d-none');
 
-    try {
-      const uploadedNames = [];
-      for (const file of files) {
-        const targetName = generateAttachmentFilename(file.name);
-        const savedName = await uploadAttachment(targetName, file);
-        uploadedNames.push(savedName);
+      try {
+        const uploadedNames = [];
+        for (const file of files) {
+          const targetName = generateAttachmentFilename(file.name);
+          const savedName = await uploadAttachment(targetName, file);
+          uploadedNames.push(savedName);
+        }
+
+        const existing = parseAttachmentList(tx.attachment);
+        const merged = [...existing, ...uploadedNames];
+        const attachmentValue = merged.length === 0 ? null : merged.length === 1 ? merged[0] : JSON.stringify(merged);
+
+        await transaksiModel.updateTransaksi(tx.id, {
+          jenis_transaksi: tx.jenis_transaksi,
+          harta: Boolean(tx.harta),
+          rutin: Boolean(tx.rutin),
+          barang: tx.barang,
+          kelompok: tx.kelompok ?? null,
+          rekening_sumber: tx.rekening_sumber ?? null,
+          rekening_masuk: tx.rekening_masuk ?? null,
+          nominal: Number(tx.nominal ?? 0),
+          nominal_asing: Number(tx.nominal_asing ?? 0),
+          kuantitas: Number(tx.kuantitas ?? 1),
+          penyusutan_bunga: Number(tx.penyusutan_bunga ?? 0),
+          tanggal: tx.tanggal,
+          relasi_transaksi: tx.relasi_transaksi ?? null,
+          attachment: attachmentValue,
+          keterangan: tx.keterangan ?? null,
+          review: tx.review ?? null
+        });
+
+        window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'attachment', id: tx.id } }));
+
+        if (signal.aborted) return;
+        uploadSection?.classList.add('d-none');
+        successSection?.classList.remove('d-none');
+      } catch (err) {
+        if (signal.aborted) return;
+        selectBtn.innerHTML = originalBtnHtml;
+        selectBtn.classList.remove('disabled');
+        fileInput.value = '';
+        if (uploadAlert) {
+          uploadAlert.textContent = err?.message || 'Terjadi kesalahan saat upload.';
+          uploadAlert.classList.remove('d-none');
+        }
       }
-
-      const existing = parseAttachmentList(tx.attachment);
-      const merged = [...existing, ...uploadedNames];
-      const attachmentValue = merged.length === 0
-        ? null
-        : merged.length === 1
-          ? merged[0]
-          : JSON.stringify(merged);
-
-      await transaksiModel.updateTransaksi(tx.id, {
-        jenis_transaksi: tx.jenis_transaksi,
-        harta: Boolean(tx.harta),
-        rutin: Boolean(tx.rutin),
-        barang: tx.barang,
-        kelompok: tx.kelompok ?? null,
-        rekening_sumber: tx.rekening_sumber ?? null,
-        rekening_masuk: tx.rekening_masuk ?? null,
-        nominal: Number(tx.nominal ?? 0),
-        nominal_asing: Number(tx.nominal_asing ?? 0),
-        kuantitas: Number(tx.kuantitas ?? 1),
-        penyusutan_bunga: Number(tx.penyusutan_bunga ?? 0),
-        tanggal: tx.tanggal,
-        relasi_transaksi: tx.relasi_transaksi ?? null,
-        attachment: attachmentValue,
-        keterangan: tx.keterangan ?? null,
-        review: tx.review ?? null
-      });
-
-      window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'attachment', id: tx.id } }));
-
-      if (signal.aborted) return;
-      uploadSection?.classList.add('d-none');
-      successSection?.classList.remove('d-none');
-    } catch (err) {
-      if (signal.aborted) return;
-      selectBtn.innerHTML = originalBtnHtml;
-      selectBtn.classList.remove('disabled');
-      fileInput.value = '';
-      if (uploadAlert) {
-        uploadAlert.textContent = err?.message || 'Terjadi kesalahan saat upload.';
-        uploadAlert.classList.remove('d-none');
-      }
-    }
-  }, { signal });
+    },
+    { signal }
+  );
 }
 
 export function unmount() {

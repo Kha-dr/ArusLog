@@ -6,7 +6,13 @@ import { signInGoogleWithProtection } from './sync/guard.js';
 import { registerWebMCP } from './components/webmcp.js';
 import { initVoice } from './components/voice.js';
 import { renderRouteSkeleton } from './components/skeleton.js';
-import { clearSheetDismissedInSession, closeSheet, initNavSheet, isSheetDismissedInSession, refreshStorageConfigured } from './components/nav-sheet.js';
+import {
+  clearSheetDismissedInSession,
+  closeSheet,
+  initNavSheet,
+  isSheetDismissedInSession,
+  refreshStorageConfigured
+} from './components/nav-sheet.js';
 import { ensureDashboardAssets, setLoading, showAlert } from './utils.js';
 import { getAuthRelayUrl } from './config.js';
 
@@ -65,7 +71,8 @@ function parseHash() {
   const rawHash = window.location.hash || '';
   const cleaned = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
   const [rawPath, rawQuery] = cleaned.split('?');
-  const normalizedPath = rawPath && rawPath.startsWith('/') ? rawPath.toLowerCase() : `/${(rawPath || '').toLowerCase()}`;
+  const normalizedPath =
+    rawPath && rawPath.startsWith('/') ? rawPath.toLowerCase() : `/${(rawPath || '').toLowerCase()}`;
   const path = ROUTES[normalizedPath] ? normalizedPath : DEFAULT_ROUTE;
   const params = new URLSearchParams(rawQuery || '');
   return { path, params };
@@ -429,7 +436,7 @@ function initThemeToggle() {
     }
     if (btn) {
       const label = isDark ? 'Mode Terang' : 'Mode Gelap';
-      btn.innerHTML = `<i class="fas ${isDark ? 'fa-sun' : 'fa-moon'}"></i>`;
+      btn.innerHTML = /*html*/ `<i class="fas ${isDark ? 'fa-sun' : 'fa-moon'}"></i>`;
       btn.setAttribute('title', label);
       btn.setAttribute('aria-label', label);
     }
@@ -485,9 +492,15 @@ async function bootstrap() {
   const initResult = await earlyDbInit;
   if (initResult instanceof Error) {
     console.error('Database initialization failed:', initResult);
-    showAlert(`Gagal menginisialisasi basis data lokal: ${initResult?.message || 'Kesalahan tidak diketahui'}`, 'danger');
+    showAlert(
+      `Gagal menginisialisasi basis data lokal: ${initResult?.message || 'Kesalahan tidak diketahui'}`,
+      'danger'
+    );
   } else if (initResult?.schema?.newerThanSupported) {
-    showAlert('Basis data menggunakan skema lebih baru dari versi aplikasi ini. Silakan perbarui / muat ulang ArusLog.', 'warning');
+    showAlert(
+      'Basis data menggunakan skema lebih baru dari versi aplikasi ini. Silakan perbarui / muat ulang ArusLog.',
+      'warning'
+    );
   }
 
   initVoice();
@@ -498,7 +511,7 @@ async function bootstrap() {
   if (gdrive.isSignedIn()) {
     setDriveStatus('Saved to Drive ✓', 'success');
   } else if (getAuthRelayUrl() && gdrive.getUserProfile()) {
-    gdrive.trySilentRefresh().catch(() => { });
+    gdrive.trySilentRefresh().catch(() => {});
   }
 
   if (!window.location.hash) {

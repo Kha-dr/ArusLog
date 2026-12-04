@@ -126,11 +126,11 @@ function renderItems(items) {
   if (!listEl) return;
 
   const totalEstimasi = items.reduce((sum, item) => sum + (Number(item.harga_estimasi) || 0), 0);
-  if (countEl) countEl.textContent = `${items.length} item`;
+  if (countEl) countEl.textContent = /*css*/ `${items.length} item`;
   if (totalEl) totalEl.textContent = formatIDR(totalEstimasi);
 
   if (!items.length) {
-    listEl.innerHTML = `
+    listEl.innerHTML = /*html*/ `
       <div class="col-12">
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body text-center text-muted py-5">
@@ -150,25 +150,26 @@ function renderItems(items) {
     return;
   }
 
-  listEl.innerHTML = items.map((item) => {
-    const harga = Number(item.harga_estimasi || 0);
-    const hasLink = Boolean(item.link && String(item.link).trim());
-    const safeLinkHtml = hasLink
-      ? (isSafeHttpUrl(item.link)
-        ? `<a href="${escapeHtml(item.link.trim())}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate d-inline-block wish-external-link" style="max-width: 100%; color: var(--primary-color);">
+  listEl.innerHTML = items
+    .map((item) => {
+      const harga = Number(item.harga_estimasi || 0);
+      const hasLink = Boolean(item.link && String(item.link).trim());
+      const safeLinkHtml = hasLink
+        ? isSafeHttpUrl(item.link)
+          ? /*html*/ `<a href="${escapeHtml(item.link.trim())}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none text-truncate d-inline-block wish-external-link" style="max-width: 100%; color: var(--primary-color);">
                <i class="fas fa-external-link-alt me-1"></i>${escapeHtml(item.link.trim())}
              </a>`
-        : `<div class="small text-muted text-truncate"><i class="fas fa-link me-1"></i>${escapeHtml(item.link.trim())}</div>`)
-      : '';
+          : /*html*/ `<div class="small text-muted text-truncate"><i class="fas fa-link me-1"></i>${escapeHtml(item.link.trim())}</div>`
+        : '';
 
-    const catatanText = item.catatan ? decodeHtmlEntities(item.catatan) : '';
-    const catatanHtml = catatanText
-      ? `<p class="card-text small text-secondary mb-2 text-break">${escapeHtml(catatanText)}</p>`
-      : '';
+      const catatanText = item.catatan ? decodeHtmlEntities(item.catatan) : '';
+      const catatanHtml = catatanText
+        ? /*html*/ `<p class="card-text small text-secondary mb-2 text-break">${escapeHtml(catatanText)}</p>`
+        : '';
 
-    const dateLabel = item.updated_at || item.created_at || '';
+      const dateLabel = item.updated_at || item.created_at || '';
 
-    return `
+      return /*html*/ `
       <div class="col-12 col-md-6 col-lg-4">
         <div class="card border-0 shadow-sm rounded-4 h-100 wishlist-card" data-id="${escapeHtml(item.id)}" style="border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent) !important;">
           <div class="card-body d-flex flex-column">
@@ -199,7 +200,8 @@ function renderItems(items) {
         </div>
       </div>
     `;
-  }).join('');
+    })
+    .join('');
 }
 
 async function handleShare(item) {
@@ -348,7 +350,7 @@ async function consumeSharedWishlistTarget() {
 }
 
 function buildSkeletonHtml() {
-  return `
+  return /*html*/ `
     <div class="container py-3 pb-5">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <div>

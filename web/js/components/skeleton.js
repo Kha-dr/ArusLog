@@ -9,13 +9,13 @@ export function renderRouteSkeleton(container, path) {
     return;
   }
 
-  const skelCard = (body) => `<div class="arus-skel-card">${body}</div>`;
+  const skelCard = (body) => /*html*/ `<div class="arus-skel-card">${body}</div>`;
   const line = (w, h = '0.9rem', cls = '') =>
-    `<div class="arus-skel arus-skel-line ${cls}" style="width:${w};height:${h};"></div>`;
+    /*html*/ `<div class="arus-skel arus-skel-line ${cls}" style="width:${w};height:${h};"></div>`;
 
   if (path === '/transactions') {
     const isWide = localStorage.getItem('aruslog_tx_table_wide') === '1';
-    container.innerHTML = `
+    container.innerHTML = /*html*/ `
       <div class="container-fluid px-md-5 py-3">
         <div class="arus-skel-card mx-auto mb-3" style="width: min(100%, 340px);">
           ${line('45%', '0.85rem', 'mb-2')}${line('75%', '1.75rem', 'mb-2')}${line('55%', '0.8rem')}
@@ -36,7 +36,7 @@ export function renderRouteSkeleton(container, path) {
   }
 
   if (path === '/rekening') {
-    container.innerHTML = `
+    container.innerHTML = /*html*/ `
       <div class="container py-3">
         <div class="d-flex justify-content-between align-items-center mb-3">${line('120px', '1.4rem')}${line('145px', '2rem')}</div>
         ${skelCard(`${line('110px', '1.2rem', 'mx-auto mb-2')}${line('50%', '1.9rem', 'mx-auto mb-3')}<div class="row g-2"><div class="col-12 col-sm-4">${line('100%', '3.2rem')}</div><div class="col-12 col-sm-4">${line('100%', '3.2rem')}</div><div class="col-12 col-sm-4">${line('100%', '3.2rem')}</div></div>`)}
@@ -52,7 +52,7 @@ export function renderRouteSkeleton(container, path) {
   }
 
   if (path === '/analisis') {
-    container.innerHTML = `
+    container.innerHTML = /*html*/ `
       <div class="container py-3">
         ${skelCard(`<div class="d-flex justify-content-between flex-wrap gap-2 mb-3">${line('180px', '1.3rem')}${line('260px', '2rem')}</div><div class="row g-2"><div class="col-12 col-md-4">${line('100%', '4.2rem')}</div><div class="col-12 col-md-4">${line('100%', '4.2rem')}</div><div class="col-12 col-md-4">${line('100%', '4.2rem')}</div></div>`)}
         <div class="row g-3 mt-1">
@@ -64,7 +64,7 @@ export function renderRouteSkeleton(container, path) {
   }
 
   if (path === '/wishlist') {
-    container.innerHTML = `
+    container.innerHTML = /*html*/ `
       <div class="container py-3">
         <div class="d-flex justify-content-between align-items-center mb-3">${line('160px', '1.5rem')}<div class="arus-skel rounded-circle" style="width:3rem;height:3rem;"></div></div>
         <div class="row g-3">
@@ -76,7 +76,7 @@ export function renderRouteSkeleton(container, path) {
   }
 
   if (path === '/setting') {
-    container.innerHTML = `
+    container.innerHTML = /*html*/ `
       <div class="container py-3">
         <div class="d-flex justify-content-between align-items-center mb-3">${line('110px', '1.5rem')}${line('60px', '1.4rem')}</div>
         <div class="row g-3">
@@ -88,7 +88,7 @@ export function renderRouteSkeleton(container, path) {
   }
 
   // /record or fallback
-  container.innerHTML = `
+  container.innerHTML = /*html*/ `
     <div class="container py-3" style="max-width: 680px;">
       ${skelCard(`${line('45%', '1.4rem', 'mx-auto mb-3')}${line('100%', '2.6rem', 'mb-3')}${line('100%', '2.6rem', 'mb-3')}${line('100%', '2.6rem', 'mb-3')}${line('100%', '2.8rem')}`)}
     </div>`;

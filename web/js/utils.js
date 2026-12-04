@@ -34,7 +34,9 @@ export function formatIDR(num) {
  */
 export function formatID(val) {
   if (val === null || val === undefined || val === '') return '';
-  const parts = String(val).replace(/[^0-9,]/g, '').split(',');
+  const parts = String(val)
+    .replace(/[^0-9,]/g, '')
+    .split(',');
   parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return parts.length > 1 ? `${parts[0]},${parts[1].substring(0, 4)}` : parts[0];
 }
@@ -213,11 +215,7 @@ function isValidCalendarDate(year, month, day) {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
   if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return false;
   const d = new Date(Date.UTC(year, month - 1, day));
-  return (
-    d.getUTCFullYear() === year &&
-    d.getUTCMonth() === month - 1 &&
-    d.getUTCDate() === day
-  );
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }
 
 /**
@@ -296,10 +294,14 @@ function loadExternalScript(src) {
     script.src = src;
     script.crossOrigin = 'anonymous';
     script.async = true;
-    script.addEventListener('load', () => {
-      script.dataset.loaded = '1';
-      resolve();
-    }, { once: true });
+    script.addEventListener(
+      'load',
+      () => {
+        script.dataset.loaded = '1';
+        resolve();
+      },
+      { once: true }
+    );
     script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
     document.head.appendChild(script);
   });
@@ -383,7 +385,20 @@ export async function ensureDashboardAssets() {
             },
             months: {
               shorthand: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
-              longhand: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+              longhand: [
+                'Januari',
+                'Februari',
+                'Maret',
+                'April',
+                'Mei',
+                'Juni',
+                'Juli',
+                'Agustus',
+                'September',
+                'Oktober',
+                'November',
+                'Desember'
+              ]
             },
             firstDayOfWeek: 1,
             rangeSeparator: ' s/d '
@@ -391,17 +406,19 @@ export async function ensureDashboardAssets() {
         }
       });
 
-    const dataTablesTask = loadExternalScript('https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.1/r-3.0.4/datatables.min.js')
-      .then(() => loadExternalScript('https://cdn.datatables.net/select/3.0.1/js/dataTables.select.js'));
+    const dataTablesTask = loadExternalScript(
+      'https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.1/r-3.0.4/datatables.min.js'
+    ).then(() => loadExternalScript('https://cdn.datatables.net/select/3.0.1/js/dataTables.select.js'));
 
-    const highchartsTask = loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/highcharts.js')
-      .then(() => Promise.all([
+    const highchartsTask = loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/highcharts.js').then(() =>
+      Promise.all([
         loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/treemap.js'),
         loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/sankey.js'),
         loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/series-label.js'),
         loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/exporting.js'),
         loadExternalScript('https://cdn.jsdelivr.net/npm/highcharts@11/modules/accessibility.js')
-      ]));
+      ])
+    );
 
     dashboardAssetsPromise = Promise.all([flatpickrTask, dataTablesTask, highchartsTask])
       .then(() => true)
@@ -527,7 +544,11 @@ export function attachDateRangePresets(fp, onApply) {
       e.stopPropagation();
       const [start, end] = makeRange(key);
       fp.setDate([start, end], true);
-      if (!syncRangeInputs(start, end) && typeof onApply === 'function' && (!fp.config.onChange || fp.config.onChange.length === 0)) {
+      if (
+        !syncRangeInputs(start, end) &&
+        typeof onApply === 'function' &&
+        (!fp.config.onChange || fp.config.onChange.length === 0)
+      ) {
         onApply(start, end);
       }
       fp.close();

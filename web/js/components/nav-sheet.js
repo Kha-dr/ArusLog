@@ -159,7 +159,7 @@ function ensureBackdrop() {
   heroWrapEl = document.createElement('div');
   heroWrapEl.className = 'nav-sheet-hero';
   heroWrapEl.id = 'nav-sheet-hero';
-  heroWrapEl.innerHTML = `
+  heroWrapEl.innerHTML = /*html*/ `
     <img src="./assets/img/icon.svg" alt="ArusLog Icon" class="nav-sheet-hero-icon" id="nav-sheet-hero-icon">
     <div class="nav-sheet-hero-wordmark" id="nav-sheet-hero-wordmark">
       <span>Arus</span><span style="color: var(--primary-color); font-style: italic;">Log</span>
@@ -263,7 +263,10 @@ function applyProgress(p) {
     if (typeof onBeginCollapseCallback === 'function') {
       onBeginCollapseCallback();
     }
-  } else if (pClamped <= 0.005 && (window.location.hash === '' || (window.location.hash || '').startsWith('#/onboarding'))) {
+  } else if (
+    pClamped <= 0.005 &&
+    (window.location.hash === '' || (window.location.hash || '').startsWith('#/onboarding'))
+  ) {
     document.body.classList.add('onboard-initial');
   }
 
@@ -334,11 +337,11 @@ function applyProgress(p) {
     // >0.30: container shrinks continuously with easeOutExpo
     // 0.30..1.00: glides down with easeInOutSplit peaking at 0.60
     // 0.35..0.85: border & shadow fade in with easeInOutCubic
-    const wordFadeP = clamp((pClamped - 0.20) / 0.075, 0, 1);
+    const wordFadeP = clamp((pClamped - 0.2) / 0.075, 0, 1);
     const logoSizeP = clamp((pClamped - 0.32) / 0.68, 0, 1);
-    const shrinkP = clamp((pClamped - 0.30) / 0.70, 0, 1);
-    const borderP = easeInOutCubic(clamp((pClamped - 0.35) / 0.50, 0, 1));
-    const moveToNavP = easeInOutSplit(shrinkP, (0.60 - 0.30) / 0.70);
+    const shrinkP = clamp((pClamped - 0.3) / 0.7, 0, 1);
+    const borderP = easeInOutCubic(clamp((pClamped - 0.35) / 0.5, 0, 1));
+    const moveToNavP = easeInOutSplit(shrinkP, (0.6 - 0.3) / 0.7);
 
     const shrinkEased = easeOutExpo(shrinkP);
     const curveEased = easeOutExpo(clamp(shrinkP * 1.8, 0, 1));
@@ -355,25 +358,24 @@ function applyProgress(p) {
     const borderPx = 4 * borderP;
     const shadowAlpha = Math.round(25 * borderP);
 
-    heroWrapEl.style.zIndex = pClamped >= 0.50 ? '1032' : '1026';
+    heroWrapEl.style.zIndex = pClamped >= 0.5 ? '1032' : '1026';
     heroWrapEl.style.left = `${curL.toFixed(1)}px`;
     heroWrapEl.style.top = `${curT.toFixed(1)}px`;
     heroWrapEl.style.width = `${curW.toFixed(1)}px`;
     heroWrapEl.style.height = `${curH.toFixed(1)}px`;
     heroWrapEl.style.borderRadius = `${radiusPx.toFixed(1)}px`;
-    heroWrapEl.style.border = borderPx > 0.1
-      ? `${borderPx.toFixed(2)}px solid var(--primary-color)`
-      : 'none';
-    heroWrapEl.style.boxShadow = shadowAlpha > 0
-      ? `0px -2px 6px 5px color-mix(in srgb, var(--shadow-color, var(--black-color)) ${shadowAlpha}%, transparent)`
-      : 'none';
+    heroWrapEl.style.border = borderPx > 0.1 ? `${borderPx.toFixed(2)}px solid var(--primary-color)` : 'none';
+    heroWrapEl.style.boxShadow =
+      shadowAlpha > 0
+        ? `0px -2px 6px 5px color-mix(in srgb, var(--shadow-color, var(--black-color)) ${shadowAlpha}%, transparent)`
+        : 'none';
     heroWrapEl.style.gap = '0px';
 
     // Offset Y keeps logo at areaH*0.46 while container is full-screen, then settles to 0 (centered in circle) by ~0.60
     const containerCenterY = curT + curH * 0.5;
     const desiredLogoY = areaH * 0.46;
     const logoStartOffsetY = desiredLogoY - containerCenterY;
-    const centerSettleP = clamp((pClamped - 0.20) / 0.40, 0, 1);
+    const centerSettleP = clamp((pClamped - 0.2) / 0.4, 0, 1);
     const curOffsetY = logoStartOffsetY * (1 - easeOutCubic(centerSettleP));
 
     if (heroIconEl) {
@@ -445,10 +447,10 @@ export function snapSheetTo(targetP, durationMs = 320, initialVelocityP = 0) {
     const tSec = Math.max(0, (now - startTime) / 1000);
     const env = Math.exp(-zeta * omega * tSec);
     const offset = env * (A * Math.cos(omegaD * tSec) + B * Math.sin(omegaD * tSec));
-    const vel = env * (
-      (B * omegaD - A * zeta * omega) * Math.cos(omegaD * tSec) -
-      (A * omegaD + B * zeta * omega) * Math.sin(omegaD * tSec)
-    );
+    const vel =
+      env *
+      ((B * omegaD - A * zeta * omega) * Math.cos(omegaD * tSec) -
+        (A * omegaD + B * zeta * omega) * Math.sin(omegaD * tSec));
 
     if (tSec >= 1.3 || (tSec > 0.33 && Math.abs(offset) < 0.0015 && Math.abs(vel) < 0.02)) {
       animFrameId = null;
@@ -479,7 +481,7 @@ function buildTodayFlowBar(totalInc, totalExp) {
     return '<div class="small onboard-muted text-center pt-1">Belum ada transaksi hari ini</div>';
   }
   const incPct = Math.round((totalInc / total) * 100);
-  return `
+  return /*html*/ `
     <div class="mt-2" style="height: 6px; border-radius: 999px; background: rgba(251,251,251,0.28); overflow: hidden;" aria-hidden="true">
       <div style="width: ${incPct}%; height: 100%; background: #fbfbfb; border-radius: 999px;"></div>
     </div>
@@ -487,7 +489,7 @@ function buildTodayFlowBar(totalInc, totalExp) {
 }
 
 async function renderDashboardSummarySheet(body, signal) {
-  body.innerHTML = `
+  body.innerHTML = /*html*/ `
     <h5 class="onboard-title mb-0 text-center">Arus kas</h5>
     <p class="small onboard-muted text-center mb-1">Hari ini</p>
     <div class="nav-sheet-summary-card pb-3 pt-4 my-2" id="nav-sheet-summary-box">
@@ -504,11 +506,15 @@ async function renderDashboardSummarySheet(body, signal) {
     </div>
   `;
 
-  body.querySelector('#btn-sheet-dashboard')?.addEventListener('click', () => {
-    markSheetDismissedInSession();
-    snapSheetTo(1);
-    window.location.hash = '#/transactions';
-  }, { signal });
+  body.querySelector('#btn-sheet-dashboard')?.addEventListener(
+    'click',
+    () => {
+      markSheetDismissedInSession();
+      snapSheetTo(1);
+      window.location.hash = '#/transactions';
+    },
+    { signal }
+  );
 
   try {
     const today = formatDBDate(new Date());
@@ -539,7 +545,7 @@ function renderOnboardingSheet(body, signal) {
   const fsSupported = isFileSystemAccessSupported();
   const dirSupported = isDirectoryPickerSupported();
 
-  body.innerHTML = `
+  body.innerHTML = /*html*/ `
     <h5 class="onboard-title mb-0 text-center">Selamat Datang</h5>
     <p class="small onboard-muted text-center mb-2">Pilih penyimpanan</p>
 
@@ -585,7 +591,8 @@ function renderOnboardingSheet(body, signal) {
     body.style.opacity = '0';
     body.style.transform = 'scale(0.96)';
     void body.offsetWidth;
-    body.style.transition = 'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+    body.style.transition =
+      'opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
     body.style.opacity = '1';
     body.style.transform = 'scale(1)';
     await new Promise((r) => setTimeout(r, 220));
@@ -596,7 +603,7 @@ function renderOnboardingSheet(body, signal) {
   };
 
   const showLoading = (message = 'Menyiapkan aplikasi...') =>
-    transitionBodyHtml(`
+    transitionBodyHtml(/*html*/ `
       <div class="d-flex flex-column align-items-center justify-content-center gap-3 py-4 text-center" style="min-height: 200px;">
         <div class="spinner-border" style="color: #fbfbfb; width: 3rem; height: 3rem; border-width: 0.28em;" role="status" aria-hidden="true"></div>
         <div class="onboard-title fs-6 fw-semibold" style="color: #fbfbfb;">${message}</div>
@@ -604,7 +611,7 @@ function renderOnboardingSheet(body, signal) {
     `);
 
   const showDone = (message = 'Siap digunakan!') =>
-    transitionBodyHtml(`
+    transitionBodyHtml(/*html*/ `
       <div class="d-flex flex-column align-items-center justify-content-center gap-3 py-4 text-center" style="min-height: 200px;">
         <i class="fas fa-circle-check" style="color: #fbfbfb; font-size: 3rem;" aria-hidden="true"></i>
         <div class="onboard-title fs-6 fw-semibold" style="color: #fbfbfb;">${message}</div>
@@ -617,7 +624,7 @@ function renderOnboardingSheet(body, signal) {
     storageConfigured = true;
     await showLoading('Menyiapkan komponen aplikasi...');
     if (signal.aborted) return;
-    await ensureDashboardAssets().catch(() => { });
+    await ensureDashboardAssets().catch(() => {});
     if (signal.aborted) return;
     await showDone('Siap digunakan!');
     if (signal.aborted) return;
@@ -631,96 +638,112 @@ function renderOnboardingSheet(body, signal) {
     snapSheetTo(1);
   };
 
-  btnLocal?.addEventListener('click', async (e) => {
-    e.preventDefault();
-    if (!fsSupported) {
-      fileInput?.click();
-      return;
-    }
-    if (btnLocal.dataset.busy === '1') return;
-
-    let mode = 'file';
-    if (dirSupported && window.Swal?.fire) {
-      const choice = await window.Swal.fire({
-        title: 'Penyimpanan Lokal',
-        html: '<div class="text-start small"><strong>Folder Lokal (Disarankan):</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
-        icon: 'question',
-        showDenyButton: true,
-        showCancelButton: true,
-        confirmButtonText: 'Pilih Folder',
-        denyButtonText: 'Pilih File .sqlite',
-        cancelButtonText: 'Batal',
-        confirmButtonColor: '#04a5e5',
-        denyButtonColor: '#6c757d'
-      });
-      if (choice.isConfirmed) mode = 'folder';
-      else if (choice.isDenied) mode = 'file';
-      else return;
-    }
-
-    btnLocal.dataset.busy = '1';
-    showLoading('Menghubungkan penyimpanan lokal...');
-    try {
-      if (mode === 'folder') {
-        const res = await connectLocalDirectory();
-        showAlert(`Terhubung ke folder lokal: ${res.name}`, 'success');
-      } else {
-        const res = await connectLocalSqliteFile();
-        showAlert(`Terhubung ke file lokal: ${res.name}`, 'success');
-      }
-      await finishOnboarding('local');
-    } catch (err) {
-      if (err?.name !== 'AbortError' && !String(err?.message || '').includes('dibatalkan')) {
-        showAlert(err?.message || 'Gagal menghubungkan penyimpanan lokal.', 'danger');
-      }
-      if (!signal.aborted) renderOnboardingSheet(body, signal);
-    }
-  }, { signal });
-
-  fileInput?.addEventListener('change', async () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    showLoading('Memuat basis data lokal...');
-    try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      await db.importDb(bytes);
-      showAlert(`Basis data "${file.name}" berhasil dimuat.`, 'success');
-      await finishOnboarding('local');
-    } catch (err) {
-      showAlert(err?.message || 'Gagal mengimpor file SQLite.', 'danger');
-      if (!signal.aborted) renderOnboardingSheet(body, signal);
-    }
-  }, { signal });
-
-  btnGoogle?.addEventListener('click', async () => {
-    if (!gdrive.isConfigured()) {
-      sessionStorage.setItem('aruslog_allow_setting', '1');
-      markSheetDismissedInSession();
-      refreshSheetContent();
-      snapSheetTo(1);
-      showAlert('Atur Google Client ID terlebih dahulu untuk masuk ke Google Drive.', 'info');
-      window.location.hash = '#/setting';
-      return;
-    }
-    showLoading('Menghubungkan ke Google Drive...');
-    try {
-      const res = await signInGoogleWithProtection();
-      if (res?.action === 'cancelled') {
-        if (!signal.aborted) renderOnboardingSheet(body, signal);
+  btnLocal?.addEventListener(
+    'click',
+    async (e) => {
+      e.preventDefault();
+      if (!fsSupported) {
+        fileInput?.click();
         return;
       }
-      showAlert('Berhasil masuk dan sinkronisasi Google Drive.', 'success');
-      await finishOnboarding('gdrive');
-    } catch (err) {
-      showAlert(err?.message || 'Gagal masuk ke Google Drive.', 'danger');
-      if (!signal.aborted) renderOnboardingSheet(body, signal);
-    }
-  }, { signal });
+      if (btnLocal.dataset.busy === '1') return;
 
-  btnNew?.addEventListener('click', async () => {
-    showAlert('Penyimpanan browser siap digunakan.', 'success');
-    await finishOnboarding('opfs');
-  }, { signal });
+      let mode = 'file';
+      if (dirSupported && window.Swal?.fire) {
+        const choice = await window.Swal.fire({
+          title: 'Penyimpanan Lokal',
+          html: '<div class="text-start small"><strong>Folder Lokal (Disarankan):</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
+          icon: 'question',
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Pilih Folder',
+          denyButtonText: 'Pilih File .sqlite',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#04a5e5',
+          denyButtonColor: '#6c757d'
+        });
+        if (choice.isConfirmed) mode = 'folder';
+        else if (choice.isDenied) mode = 'file';
+        else return;
+      }
+
+      btnLocal.dataset.busy = '1';
+      showLoading('Menghubungkan penyimpanan lokal...');
+      try {
+        if (mode === 'folder') {
+          const res = await connectLocalDirectory();
+          showAlert(`Terhubung ke folder lokal: ${res.name}`, 'success');
+        } else {
+          const res = await connectLocalSqliteFile();
+          showAlert(`Terhubung ke file lokal: ${res.name}`, 'success');
+        }
+        await finishOnboarding('local');
+      } catch (err) {
+        if (err?.name !== 'AbortError' && !String(err?.message || '').includes('dibatalkan')) {
+          showAlert(err?.message || 'Gagal menghubungkan penyimpanan lokal.', 'danger');
+        }
+        if (!signal.aborted) renderOnboardingSheet(body, signal);
+      }
+    },
+    { signal }
+  );
+
+  fileInput?.addEventListener(
+    'change',
+    async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      showLoading('Memuat basis data lokal...');
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        await db.importDb(bytes);
+        showAlert(`Basis data "${file.name}" berhasil dimuat.`, 'success');
+        await finishOnboarding('local');
+      } catch (err) {
+        showAlert(err?.message || 'Gagal mengimpor file SQLite.', 'danger');
+        if (!signal.aborted) renderOnboardingSheet(body, signal);
+      }
+    },
+    { signal }
+  );
+
+  btnGoogle?.addEventListener(
+    'click',
+    async () => {
+      if (!gdrive.isConfigured()) {
+        sessionStorage.setItem('aruslog_allow_setting', '1');
+        markSheetDismissedInSession();
+        refreshSheetContent();
+        snapSheetTo(1);
+        showAlert('Atur Google Client ID terlebih dahulu untuk masuk ke Google Drive.', 'info');
+        window.location.hash = '#/setting';
+        return;
+      }
+      showLoading('Menghubungkan ke Google Drive...');
+      try {
+        const res = await signInGoogleWithProtection();
+        if (res?.action === 'cancelled') {
+          if (!signal.aborted) renderOnboardingSheet(body, signal);
+          return;
+        }
+        showAlert('Berhasil masuk dan sinkronisasi Google Drive.', 'success');
+        await finishOnboarding('gdrive');
+      } catch (err) {
+        showAlert(err?.message || 'Gagal masuk ke Google Drive.', 'danger');
+        if (!signal.aborted) renderOnboardingSheet(body, signal);
+      }
+    },
+    { signal }
+  );
+
+  btnNew?.addEventListener(
+    'click',
+    async () => {
+      showAlert('Penyimpanan browser siap digunakan.', 'success');
+      await finishOnboarding('opfs');
+    },
+    { signal }
+  );
 }
 
 export async function refreshSheetContent() {
@@ -736,7 +759,9 @@ export async function refreshSheetContent() {
   if (signal.aborted) return;
 
   const nextMode = configured ? 'dashboard' : 'onboarding';
-  const shouldTransition = Boolean(lastRenderedMode && lastRenderedMode !== nextMode && currentP < 0.5 && body.innerHTML.trim() !== '');
+  const shouldTransition = Boolean(
+    lastRenderedMode && lastRenderedMode !== nextMode && currentP < 0.5 && body.innerHTML.trim() !== ''
+  );
   lastRenderedMode = nextMode;
 
   if (shouldTransition) {
@@ -775,7 +800,8 @@ export async function refreshSheetContent() {
     body.style.opacity = '0';
     body.style.transform = 'translateY(-10px)';
     void body.offsetWidth;
-    body.style.transition = 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+    body.style.transition =
+      'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
     body.style.opacity = '1';
     body.style.transform = 'translateY(0px)';
     setTimeout(() => {
@@ -855,7 +881,9 @@ export function initNavSheet({ onBeginCollapse, onCollapseFromOnboarding } = {})
 
     if (isHandle) {
       measureMorphTargets();
-      try { handle.setPointerCapture?.(e.pointerId); } catch { }
+      try {
+        handle.setPointerCapture?.(e.pointerId);
+      } catch {}
     }
   };
 
@@ -872,7 +900,9 @@ export function initNavSheet({ onBeginCollapse, onCollapseFromOnboarding } = {})
         refreshSheetContent();
       }
       measureMorphTargets();
-      try { navbar.setPointerCapture?.(e.pointerId); } catch { }
+      try {
+        navbar.setPointerCapture?.(e.pointerId);
+      } catch {}
     }
 
     const now = performance.now();
@@ -919,13 +949,17 @@ export function initNavSheet({ onBeginCollapse, onCollapseFromOnboarding } = {})
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
 
-  navbar.addEventListener('click', (e) => {
-    if (suppressClick) {
-      e.preventDefault();
-      e.stopPropagation();
-      suppressClick = false;
-    }
-  }, true);
+  navbar.addEventListener(
+    'click',
+    (e) => {
+      if (suppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClick = false;
+      }
+    },
+    true
+  );
 
   handle.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {

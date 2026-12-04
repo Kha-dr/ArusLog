@@ -124,9 +124,7 @@ async function exportDb() {
 
 async function importDb(uint8Array) {
   await init();
-  const copy = uint8Array instanceof Uint8Array
-    ? uint8Array.slice()
-    : new Uint8Array(uint8Array);
+  const copy = uint8Array instanceof Uint8Array ? uint8Array.slice() : new Uint8Array(uint8Array);
   const res = await callWorker('importDb', [copy], [copy.buffer]);
   notifyWrite({ type: 'importDb' });
   return res;

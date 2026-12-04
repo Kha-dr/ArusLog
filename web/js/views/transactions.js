@@ -1,5 +1,15 @@
 import { JENIS_TRANSAKSI, DATATABLE_PAGE_LENGTH, DATATABLE_LENGTH_MENU } from '../config.js';
-import { escapeHtml, formatIDR, formatDBDate, toDateShortMonth, showAlert, ensurePdfJs, attachDateRangePresets, getSessionDateRange, setSessionDateRange } from '../utils.js';
+import {
+  escapeHtml,
+  formatIDR,
+  formatDBDate,
+  toDateShortMonth,
+  showAlert,
+  ensurePdfJs,
+  attachDateRangePresets,
+  getSessionDateRange,
+  setSessionDateRange
+} from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
 import { downloadAttachment, uploadAttachment } from '../sync/gdrive.js';
@@ -33,9 +43,10 @@ function parseAttachmentList(raw) {
 }
 
 function generateAttachmentFilename(originalName) {
-  const cleaned = String(originalName || 'file')
-    .trim()
-    .replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
+  const cleaned =
+    String(originalName || 'file')
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
   const ts = Date.now();
   const rand = Math.random().toString(36).slice(2, 7);
   return `${ts}_${rand}_${cleaned}`;
@@ -333,7 +344,8 @@ function renderCashflowSankey(chartContainer, rows, onNodeClick) {
   });
 
   if (data.length === 0) {
-    chartContainer.innerHTML = '<div class="text-muted text-center py-5 small">Belum ada aliran cashflow pada rentang ini.</div>';
+    chartContainer.innerHTML =
+      '<div class="text-muted text-center py-5 small">Belum ada aliran cashflow pada rentang ini.</div>';
     return;
   }
 
@@ -346,36 +358,38 @@ function renderCashflowSankey(chartContainer, rows, onNodeClick) {
       pointFormat: '<b>{point.fromNode.name}</b> → <b>{point.toNode.name}</b>: Rp {point.weight:,.0f}',
       nodeFormat: '<b>{point.name}</b>: Rp {point.sum:,.0f}'
     },
-    series: [{
-      type: 'sankey',
-      name: 'Aliran Cashflow',
-      keys: ['from', 'to', 'weight'],
-      nodes: Array.from(nodeMeta.values()),
-      data,
-      dataLabels: {
-        style: { textOutline: 'none', fontWeight: '600', fontSize: '11px' }
-      },
-      nodeWidth: 16,
-      nodePadding: 12,
-      point: {
-        cursor: 'pointer',
-        events: {
-          click() {
-            if (this.isNode) {
-              onNodeClick?.({ isNode: true, id: this.id, name: this.name });
-            } else {
-              onNodeClick?.({
-                isNode: false,
-                fromId: this.fromNode?.id,
-                fromName: this.fromNode?.name,
-                toId: this.toNode?.id,
-                toName: this.toNode?.name
-              });
+    series: [
+      {
+        type: 'sankey',
+        name: 'Aliran Cashflow',
+        keys: ['from', 'to', 'weight'],
+        nodes: Array.from(nodeMeta.values()),
+        data,
+        dataLabels: {
+          style: { textOutline: 'none', fontWeight: '600', fontSize: '11px' }
+        },
+        nodeWidth: 16,
+        nodePadding: 12,
+        point: {
+          cursor: 'pointer',
+          events: {
+            click() {
+              if (this.isNode) {
+                onNodeClick?.({ isNode: true, id: this.id, name: this.name });
+              } else {
+                onNodeClick?.({
+                  isNode: false,
+                  fromId: this.fromNode?.id,
+                  fromName: this.fromNode?.name,
+                  toId: this.toNode?.id,
+                  toName: this.toNode?.name
+                });
+              }
             }
           }
         }
       }
-    }]
+    ]
   });
   requestAnimationFrame(() => compsChart?.reflow?.());
 }
@@ -399,7 +413,7 @@ export async function mount(container, params = new URLSearchParams()) {
 
   const filterRekeningId = params?.get('rekening') ? String(params.get('rekening')).trim() : '';
 
-  container.innerHTML = `
+  container.innerHTML = /*html*/ `
     <div class="container-fluid px-md-5">
       <div class="card card-saldo">
         <div class="d-flex align-items-center justify-content-between gap-2">
@@ -587,11 +601,15 @@ export async function mount(container, params = new URLSearchParams()) {
     }
   };
   syncAmountsHidden(localStorage.getItem('aruslog_hide_amounts') === '1');
-  toggleAmountsBtn?.addEventListener('click', () => {
-    const nextHidden = !document.body.classList.contains('hide-amounts');
-    localStorage.setItem('aruslog_hide_amounts', nextHidden ? '1' : '0');
-    syncAmountsHidden(nextHidden);
-  }, { signal });
+  toggleAmountsBtn?.addEventListener(
+    'click',
+    () => {
+      const nextHidden = !document.body.classList.contains('hide-amounts');
+      localStorage.setItem('aruslog_hide_amounts', nextHidden ? '1' : '0');
+      syncAmountsHidden(nextHidden);
+    },
+    { signal }
+  );
   const textPemasukanEl = container.querySelector('#text-pemasukan');
   const textPengeluaranEl = container.querySelector('#text-pengeluaran');
   const textNetEl = container.querySelector('#text-net');
@@ -624,25 +642,37 @@ export async function mount(container, params = new URLSearchParams()) {
 
   let currentDialogTx = null;
 
-  MODAL?.addEventListener('click', (e) => {
-    if (e.target === MODAL) MODAL.close();
-  }, { signal });
-  MODAL?.addEventListener('close', () => {
-    revokeDialogObjectUrls();
-  }, { signal });
+  MODAL?.addEventListener(
+    'click',
+    (e) => {
+      if (e.target === MODAL) MODAL.close();
+    },
+    { signal }
+  );
+  MODAL?.addEventListener(
+    'close',
+    () => {
+      revokeDialogObjectUrls();
+    },
+    { signal }
+  );
 
-  modalAttachmentInput?.addEventListener('change', () => {
-    const count = modalAttachmentInput.files?.length || 0;
-    if (modalAttachmentInfo) {
-      if (count > 0) {
-        modalAttachmentInfo.textContent = `${count} file dipilih`;
-        modalAttachmentInfo.style.display = 'inline';
-      } else {
-        modalAttachmentInfo.textContent = '';
-        modalAttachmentInfo.style.display = 'none';
+  modalAttachmentInput?.addEventListener(
+    'change',
+    () => {
+      const count = modalAttachmentInput.files?.length || 0;
+      if (modalAttachmentInfo) {
+        if (count > 0) {
+          modalAttachmentInfo.textContent = /*css*/ `${count} file dipilih`;
+          modalAttachmentInfo.style.display = 'inline';
+        } else {
+          modalAttachmentInfo.textContent = '';
+          modalAttachmentInfo.style.display = 'none';
+        }
       }
-    }
-  }, { signal });
+    },
+    { signal }
+  );
 
   async function renderDialogAttachment(filename) {
     if (!canvas || !ctx) return;
@@ -718,25 +748,28 @@ export async function mount(container, params = new URLSearchParams()) {
       sourceTr.querySelectorAll('td').forEach((td) => {
         if (td.dataset.label === 'Keterangan') return;
         const divEl = document.createElement('div');
-        divEl.className = 'd-flex flex-row p-3 align-items-center mb-2 border-2 border-bottom border-primary justify-content-between w-100';
-        divEl.innerHTML = `<div class="fw-bold">${escapeHtml(td.dataset.label || '')}</div><div>${td.innerHTML}</div>`;
+        divEl.className =
+          'd-flex flex-row p-3 align-items-center mb-2 border-2 border-bottom border-primary justify-content-between w-100';
+        divEl.innerHTML = /*html*/ `<div class="fw-bold">${escapeHtml(td.dataset.label || '')}</div><div>${td.innerHTML}</div>`;
         detailCol.appendChild(divEl);
       });
     } else {
       const accMap = new Map((await rekeningModel.getAll()).map((a) => [String(a.id), a]));
       if (signal.aborted) return;
-      const sumberNama = tx.rekening_sumber ? (accMap.get(String(tx.rekening_sumber))?.nama || `#${tx.rekening_sumber}`) : '';
-      const masukNama = tx.rekening_masuk ? (accMap.get(String(tx.rekening_masuk))?.nama || `#${tx.rekening_masuk}`) : '';
+      const sumberNama = tx.rekening_sumber
+        ? accMap.get(String(tx.rekening_sumber))?.nama || `#${tx.rekening_sumber}`
+        : '';
+      const masukNama = tx.rekening_masuk ? accMap.get(String(tx.rekening_masuk))?.nama || `#${tx.rekening_masuk}` : '';
       const rekText = [sumberNama, masukNama].filter(Boolean).join(' → ') || '-';
       let currentDialogSisaQty = Number(tx.kuantitas) || 1;
-    const isActiveHartaIn = Boolean(tx.harta && tx.jenis_transaksi === 'Pemasukan');
-    if (disposeHartaBtn) {
-      disposeHartaBtn.classList.add('d-none');
-      disposeHartaBtn.dataset.sisaQty = String(currentDialogSisaQty);
-    }
+      const isActiveHartaIn = Boolean(tx.harta && tx.jenis_transaksi === 'Pemasukan');
+      if (disposeHartaBtn) {
+        disposeHartaBtn.classList.add('d-none');
+        disposeHartaBtn.dataset.sisaQty = String(currentDialogSisaQty);
+      }
 
-    const dep = computeRowDepreciation(tx);
-      const effNom = dep ? dep.unitNow : (Number(tx.nominal) || 0);
+      const dep = computeRowDepreciation(tx);
+      const effNom = dep ? dep.unitNow : Number(tx.nominal) || 0;
       const totalIdr = effNom * (Number(tx.kuantitas) || 1);
 
       const pairs = [
@@ -752,8 +785,9 @@ export async function mount(container, params = new URLSearchParams()) {
       ];
       for (const [label, val] of pairs) {
         const divEl = document.createElement('div');
-        divEl.className = 'd-flex flex-row p-3 align-items-center mb-2 border-2 border-bottom border-primary justify-content-between w-100';
-        divEl.innerHTML = `<div class="fw-bold">${escapeHtml(label)}</div><div>${escapeHtml(val)}</div>`;
+        divEl.className =
+          'd-flex flex-row p-3 align-items-center mb-2 border-2 border-bottom border-primary justify-content-between w-100';
+        divEl.innerHTML = /*html*/ `<div class="fw-bold">${escapeHtml(label)}</div><div>${escapeHtml(val)}</div>`;
         detailCol.appendChild(divEl);
       }
     }
@@ -771,7 +805,7 @@ export async function mount(container, params = new URLSearchParams()) {
       : '';
     const ketEl = document.createElement('div');
     ketEl.className = 'd-flex flex-row justify-content-between w-100 pt-3 px-5';
-    ketEl.innerHTML = `<pre class="no-decoration" style="white-space: pre-wrap;">${escapeHtml((tx.keterangan || '') + depSuffix)}</pre>`;
+    ketEl.innerHTML = /*html*/ `<pre class="no-decoration" style="white-space: pre-wrap;">${escapeHtml((tx.keterangan || '') + depSuffix)}</pre>`;
     detailCol.appendChild(ketEl);
 
     if (isActiveHartaIn) {
@@ -784,15 +818,16 @@ export async function mount(container, params = new URLSearchParams()) {
         disposeHartaBtn.classList.toggle('d-none', currentDialogSisaQty <= 0);
       }
       if (soldQty > 0) {
-        const effNom = dep ? dep.unitNow : (Number(tx.nominal) || 0);
+        const effNom = dep ? dep.unitNow : Number(tx.nominal) || 0;
         const totalRow = Array.from(detailCol.children).find(
           (el) => el.firstElementChild?.textContent?.trim() === 'Total'
         );
         if (totalRow?.lastElementChild) {
-          const sisaText = currentDialogSisaQty > 0
-            ? `Sisa ${currentDialogSisaQty} dari ${totalQty} Qty`
-            : `Habis / 0 dari ${totalQty} Qty`;
-          totalRow.lastElementChild.innerHTML = `<div class="nominal fw-bold text-success">${escapeHtml(formatIDR(effNom * currentDialogSisaQty))} <span class="small">(${escapeHtml(sisaText)})</span></div>`;
+          const sisaText =
+            currentDialogSisaQty > 0
+              ? `Sisa ${currentDialogSisaQty} dari ${totalQty} Qty`
+              : `Habis / 0 dari ${totalQty} Qty`;
+          totalRow.lastElementChild.innerHTML = /*html*/ `<div class="nominal fw-bold text-success">${escapeHtml(formatIDR(effNom * currentDialogSisaQty))} <span class="small">(${escapeHtml(sisaText)})</span></div>`;
         }
       }
     }
@@ -827,18 +862,22 @@ export async function mount(container, params = new URLSearchParams()) {
           btn.type = 'button';
           btn.className = `btn btn-sm ${idx === 0 ? 'btn-primary' : 'btn-outline-secondary'} py-0 px-2`;
           btn.style.fontSize = '0.75rem';
-          btn.textContent = `File ${idx + 1}`;
-          btn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            attachmentSelector.querySelectorAll('button').forEach((b) => {
-              b.className = 'btn btn-sm btn-outline-secondary py-0 px-2';
-              b.style.fontSize = '0.75rem';
-            });
-            btn.className = 'btn btn-sm btn-primary py-0 px-2';
-            btn.style.fontSize = '0.75rem';
-            if (attachmentIdxEl) attachmentIdxEl.textContent = String(idx + 1);
-            renderDialogAttachment(attName);
-          }, { signal });
+          btn.textContent = /*css*/ `File ${idx + 1}`;
+          btn.addEventListener(
+            'click',
+            (ev) => {
+              ev.preventDefault();
+              attachmentSelector.querySelectorAll('button').forEach((b) => {
+                b.className = 'btn btn-sm btn-outline-secondary py-0 px-2';
+                b.style.fontSize = '0.75rem';
+              });
+              btn.className = 'btn btn-sm btn-primary py-0 px-2';
+              btn.style.fontSize = '0.75rem';
+              if (attachmentIdxEl) attachmentIdxEl.textContent = String(idx + 1);
+              renderDialogAttachment(attName);
+            },
+            { signal }
+          );
           attachmentSelector.appendChild(btn);
         });
       }
@@ -856,16 +895,17 @@ export async function mount(container, params = new URLSearchParams()) {
       relatedCount.textContent = String(family.count);
       const hasBoth = family.total_in > 0 && family.total_out > 0;
       relatedTotalBadge.innerHTML = hasBoth
-        ? `<span class="badge bg-primary fs-6">Net: ${escapeHtml(formatIDR(family.net))}</span>`
-        : `<span class="badge bg-primary fs-6">Grand Total: ${escapeHtml(formatIDR(family.total))}</span>`;
+        ? /*html*/ `<span class="badge bg-primary fs-6">Net: ${escapeHtml(formatIDR(family.net))}</span>`
+        : /*html*/ `<span class="badge bg-primary fs-6">Grand Total: ${escapeHtml(formatIDR(family.total))}</span>`;
 
       const typeColor = { Pengeluaran: 'danger', Pemasukan: 'success', 'Pindah Buku': 'warning' };
-      relatedTbody.innerHTML = family.data.map((m) => {
-        const isCurrent = String(m.id) === String(tx.id);
-        const relRek = [m.nama_rekening_sumber, m.nama_rekening_masuk].filter(Boolean).join(' → ') || '-';
-        const color = typeColor[m.jenis_transaksi] || 'secondary';
-        const rowTotal = (Number(m.nominal) || 0) * (Number(m.kuantitas) || 1);
-        return `
+      relatedTbody.innerHTML = family.data
+        .map((m) => {
+          const isCurrent = String(m.id) === String(tx.id);
+          const relRek = [m.nama_rekening_sumber, m.nama_rekening_masuk].filter(Boolean).join(' → ') || '-';
+          const color = typeColor[m.jenis_transaksi] || 'secondary';
+          const rowTotal = (Number(m.nominal) || 0) * (Number(m.kuantitas) || 1);
+          return /*html*/ `
           <tr class="${isCurrent ? 'fw-semibold' : ''}" data-related-id="${escapeHtml(m.id)}" style="${isCurrent ? 'background: color-mix(in srgb, var(--primary-color) 20%, transparent);' : ''} cursor: pointer;">
             <td>#${escapeHtml(String(m.id).padStart(4, '0'))}${isCurrent ? ' <span class="badge bg-primary">Saat Ini</span>' : ''}</td>
             <td><span class="badge bg-${color}">${escapeHtml(m.jenis_transaksi)}</span></td>
@@ -877,11 +917,12 @@ export async function mount(container, params = new URLSearchParams()) {
             <td class="text-start small text-muted">${escapeHtml(m.keterangan || '-')}</td>
           </tr>
         `;
-      }).join('');
+        })
+        .join('');
 
       if (hasBoth) {
         const netClass = family.net >= 0 ? 'text-success' : 'text-danger';
-        relatedTfoot.innerHTML = `
+        relatedTfoot.innerHTML = /*html*/ `
           <tr>
             <td colspan="6" class="text-end text-muted small">Total Pemasukan:</td>
             <td colspan="2" class="text-end text-success">${escapeHtml(formatIDR(family.total_in))}</td>
@@ -896,7 +937,7 @@ export async function mount(container, params = new URLSearchParams()) {
           </tr>
         `;
       } else {
-        relatedTfoot.innerHTML = `
+        relatedTfoot.innerHTML = /*html*/ `
           <tr>
             <td colspan="6" class="text-end text-uppercase">TOTAL KESELURUHAN:</td>
             <td colspan="2" class="text-end text-primary fs-6">${escapeHtml(formatIDR(family.total))}</td>
@@ -905,12 +946,16 @@ export async function mount(container, params = new URLSearchParams()) {
       }
 
       relatedTbody.querySelectorAll('[data-related-id]').forEach((rowEl) => {
-        rowEl.addEventListener('click', () => {
-          const relId = rowEl.getAttribute('data-related-id');
-          if (relId && String(relId) !== String(tx.id)) {
-            openDetailDialog(relId);
-          }
-        }, { signal });
+        rowEl.addEventListener(
+          'click',
+          () => {
+            const relId = rowEl.getAttribute('data-related-id');
+            if (relId && String(relId) !== String(tx.id)) {
+              openDetailDialog(relId);
+            }
+          },
+          { signal }
+        );
       });
 
       relatedSection.style.display = 'block';
@@ -977,7 +1022,7 @@ export async function mount(container, params = new URLSearchParams()) {
             };
             const style = styles[data] || { icon: 'fa-circle', color: 'secondary' };
             const labelUpper = String(data || '').toUpperCase();
-            return `
+            return /*html*/ `
               <span class="badge bg-${style.color} d-none d-md-inline-block ms-1">${escapeHtml(labelUpper)}</span>
               <span class="text-${style.color} d-inline-block d-md-none ms-1 align-middle" title="${escapeHtml(labelUpper)}">
                 <i class="fas ${style.icon} fs-5"></i>
@@ -991,13 +1036,14 @@ export async function mount(container, params = new URLSearchParams()) {
           render: (data, _type, row) => {
             const hartaBadge = row.harta ? '<span class="badge rounded-pill bg-danger ms-1">Properti</span>' : '';
             const penyusutanVal = Number(row.penyusutan_bunga) || 0;
-            const bunga = penyusutanVal !== 0
-              ? `<div class="kuitansi small fst-italic ${penyusutanVal > 0 ? 'text-success' : 'text-danger'}">Rp.${escapeHtml(penyusutanVal.toLocaleString('id-ID'))}/bln</div>`
-              : '';
+            const bunga =
+              penyusutanVal !== 0
+                ? /*html*/ `<div class="kuitansi small fst-italic ${penyusutanVal > 0 ? 'text-success' : 'text-danger'}">Rp.${escapeHtml(penyusutanVal.toLocaleString('id-ID'))}/bln</div>`
+                : '';
             const relas = row.relasi_transaksi
-              ? `<div><a href="#/transactions?id=${encodeURIComponent(row.relasi_transaksi)}" data-jump-tx="${escapeHtml(row.relasi_transaksi)}" class="kuitansi small"><i class="fas fa-link"></i> trx.${escapeHtml(row.relasi_transaksi)}</a></div>`
+              ? /*html*/ `<div><a href="#/transactions?id=${encodeURIComponent(row.relasi_transaksi)}" data-jump-tx="${escapeHtml(row.relasi_transaksi)}" class="kuitansi small"><i class="fas fa-link"></i> trx.${escapeHtml(row.relasi_transaksi)}</a></div>`
               : '';
-            return `<strong>${escapeHtml(data || '-')}${hartaBadge}</strong>${bunga}${relas}`;
+            return /*html*/ `<strong>${escapeHtml(data || '-')}${hartaBadge}</strong>${bunga}${relas}`;
           }
         },
         {
@@ -1009,11 +1055,11 @@ export async function mount(container, params = new URLSearchParams()) {
             let html = '';
             const rsAset = Number(row.rs_aset) === 1 ? ' <small class="text-warning fas fa-coins"></small>' : '';
             if (row.nama_rekening_sumber) {
-              html += `<div class="fw-bold text-danger"><i class="fas fa-sign-out-alt"></i>&nbsp;${escapeHtml(row.nama_rekening_sumber)}${rsAset}</div>`;
+              html += /*html*/ `<div class="fw-bold text-danger"><i class="fas fa-sign-out-alt"></i>&nbsp;${escapeHtml(row.nama_rekening_sumber)}${rsAset}</div>`;
             }
             const rmAset = Number(row.rm_aset) === 1 ? ' <small class="text-warning fas fa-coins"></small>' : '';
             if (row.nama_rekening_masuk) {
-              html += `<div class="fw-bold text-success"><i class="fas fa-sign-in-alt"></i>&nbsp;${escapeHtml(row.nama_rekening_masuk)}${rmAset}</div>`;
+              html += /*html*/ `<div class="fw-bold text-success"><i class="fas fa-sign-in-alt"></i>&nbsp;${escapeHtml(row.nama_rekening_masuk)}${rmAset}</div>`;
             }
             return html || '-';
           }
@@ -1022,17 +1068,17 @@ export async function mount(container, params = new URLSearchParams()) {
           data: 'nominal',
           render: (val, type, row) => {
             const dep = computeRowDepreciation(row);
-            const effNominal = dep ? dep.unitNow : (Number(val) || 0);
+            const effNominal = dep ? dep.unitNow : Number(val) || 0;
             if (type === 'sort' || type === 'type') return effNominal;
             const nomIdr = effNominal.toLocaleString('id-ID');
             if (row.mata_uang && row.mata_uang.length > 0) {
               const nomAsing = Number(row.nominal_asing || 0).toLocaleString('id-ID');
-              return `
+              return /*html*/ `
                 <div class="nominal fw-bold text-primary">${escapeHtml(nomAsing)},- ${escapeHtml(row.mata_uang)}</div>
                 <div class="small text-secondary">Rp.&nbsp;${escapeHtml(nomIdr)},-</div>
               `;
             }
-            return `<div class="nominal fw-bold text-primary">Rp.&nbsp;${escapeHtml(nomIdr)},-</div>`;
+            return /*html*/ `<div class="nominal fw-bold text-primary">Rp.&nbsp;${escapeHtml(nomIdr)},-</div>`;
           }
         },
         {
@@ -1040,7 +1086,7 @@ export async function mount(container, params = new URLSearchParams()) {
           render: (_d, type, row) => {
             const qty = Number(row.kuantitas) || 1;
             const dep = computeRowDepreciation(row);
-            const effNominal = dep ? dep.unitNow : (Number(row.nominal) || 0);
+            const effNominal = dep ? dep.unitNow : Number(row.nominal) || 0;
             const totalIdr = effNominal * qty;
             if (type === 'sort' || type === 'type') return totalIdr;
             const textColor = {
@@ -1052,12 +1098,12 @@ export async function mount(container, params = new URLSearchParams()) {
             const totalIdrFmt = totalIdr.toLocaleString('id-ID');
             if (row.mata_uang && row.mata_uang.length > 0) {
               const totalAsingFmt = ((Number(row.nominal_asing) || 0) * qty).toLocaleString('id-ID');
-              return `
+              return /*html*/ `
                 <div class="nominal fw-bold text-${color}">${escapeHtml(totalAsingFmt)},- ${escapeHtml(row.mata_uang)} <span class="small">(${escapeHtml(qty)} Qty)</span></div>
                 <div class="small text-secondary">Rp.&nbsp;${escapeHtml(totalIdrFmt)},-</div>
               `;
             }
-            return `<div class="nominal fw-bold text-${color}">Rp.&nbsp;${escapeHtml(totalIdrFmt)},- <span class="small">(${escapeHtml(qty)} Qty)</span></div>`;
+            return /*html*/ `<div class="nominal fw-bold text-${color}">Rp.&nbsp;${escapeHtml(totalIdrFmt)},- <span class="small">(${escapeHtml(qty)} Qty)</span></div>`;
           }
         },
         {
@@ -1085,18 +1131,19 @@ export async function mount(container, params = new URLSearchParams()) {
           orderable: false,
           render: (val, _t, row) => {
             const attachments = parseAttachmentList(row.attachment);
-            const attachBadge = row.attachment === 'uploading'
-              ? '<span class="badge bg-warning text-dark me-1"><i class="fas fa-upload"></i></span>'
-              : attachments.length > 1
-                ? `<span class="badge bg-warning text-dark me-1"><i class="fas fa-paperclip"></i> ${attachments.length}</span>`
-                : attachments.length === 1
-                  ? '<span class="text-warning me-1"><i class="fas fa-paperclip"></i></span>'
-                  : '';
+            const attachBadge =
+              row.attachment === 'uploading'
+                ? '<span class="badge bg-warning text-dark me-1"><i class="fas fa-upload"></i></span>'
+                : attachments.length > 1
+                  ? /*html*/ `<span class="badge bg-warning text-dark me-1"><i class="fas fa-paperclip"></i> ${attachments.length}</span>`
+                  : attachments.length === 1
+                    ? '<span class="text-warning me-1"><i class="fas fa-paperclip"></i></span>'
+                    : '';
             const dep = computeRowDepreciation(row);
             const depNote = dep
-              ? `<div class="small text-muted mt-1" style="white-space: pre-line;">[\n\tBulan: ${dep.months},\n\tTotal Susut/Unit: ${dep.totalSusutUnit.toLocaleString('en-US')},\n\tNilai Awal Buku: ${dep.unitInit.toLocaleString('en-US')}\n]</div>`
+              ? /*html*/ `<div class="small text-muted mt-1" style="white-space: pre-line;">[\n\tBulan: ${dep.months},\n\tTotal Susut/Unit: ${dep.totalSusutUnit.toLocaleString('en-US')},\n\tNilai Awal Buku: ${dep.unitInit.toLocaleString('en-US')}\n]</div>`
               : '';
-            return `
+            return /*html*/ `
               <div class="small w-lg-50 text-wrap line-clamp-4">${attachBadge}${escapeHtml(val || '')}${depNote}</div>
               <div class="small w-lg-50 text-wrap line-clamp-4 text-secondary">${escapeHtml(row.review || '')}</div>
             `;
@@ -1119,11 +1166,23 @@ export async function mount(container, params = new URLSearchParams()) {
           resetBtn.className = 'btn btn-sm text-primary flex-shrink-0 p-1';
           resetBtn.title = 'Reset filter & urutan';
           resetBtn.innerHTML = '<i class="fas fa-redo"></i>';
-          resetBtn.addEventListener('click', () => {
-            const typeSelect = tableEl.querySelector('thead select');
-            if (typeSelect) typeSelect.value = '';
-            dtTable?.clear().rows.add(currentLoadedRows).search('').columns().search('').order([[0, 'desc']]).page.len(25).draw();
-          }, { signal });
+          resetBtn.addEventListener(
+            'click',
+            () => {
+              const typeSelect = tableEl.querySelector('thead select');
+              if (typeSelect) typeSelect.value = '';
+              dtTable
+                ?.clear()
+                .rows.add(currentLoadedRows)
+                .search('')
+                .columns()
+                .search('')
+                .order([[0, 'desc']])
+                .page.len(25)
+                .draw();
+            },
+            { signal }
+          );
           input.parentElement?.append(resetBtn);
 
           const tableContainer = container.querySelector('#tx-table-container');
@@ -1139,13 +1198,17 @@ export async function mount(container, params = new URLSearchParams()) {
             expandBtn.setAttribute('aria-pressed', String(isWide));
           };
           applyWideState(localStorage.getItem('aruslog_tx_table_wide') === '1');
-          expandBtn.addEventListener('click', () => {
-            const nextWide = tableContainer?.classList.contains('container');
-            localStorage.setItem('aruslog_tx_table_wide', nextWide ? '1' : '0');
-            applyWideState(Boolean(nextWide));
-            dtTable?.columns.adjust();
-            dtTable?.responsive?.recalc();
-          }, { signal });
+          expandBtn.addEventListener(
+            'click',
+            () => {
+              const nextWide = tableContainer?.classList.contains('container');
+              localStorage.setItem('aruslog_tx_table_wide', nextWide ? '1' : '0');
+              applyWideState(Boolean(nextWide));
+              dtTable?.columns.adjust();
+              dtTable?.responsive?.recalc();
+            },
+            { signal }
+          );
           input.parentElement?.append(expandBtn);
         }
 
@@ -1157,11 +1220,17 @@ export async function mount(container, params = new URLSearchParams()) {
         select.style.cursor = 'pointer';
         select.innerHTML = [
           '<option value="" class="fw-semibold">Semua Tipe</option>',
-          ...JENIS_TRANSAKSI.map((x) => `<option value="${escapeHtml(x)}" class="fw-semibold">${escapeHtml(x)}</option>`)
+          ...JENIS_TRANSAKSI.map(
+            (x) => /*html*/ `<option value="${escapeHtml(x)}" class="fw-semibold">${escapeHtml(x)}</option>`
+          )
         ].join('');
-        select.addEventListener('change', function () {
-          column.search(this.value).draw();
-        }, { signal });
+        select.addEventListener(
+          'change',
+          function () {
+            column.search(this.value).draw();
+          },
+          { signal }
+        );
         column.header().replaceChildren(select);
       },
       createdRow(rowEl, rowData) {
@@ -1273,10 +1342,8 @@ export async function mount(container, params = new URLSearchParams()) {
         textNetEl.textContent = formatIDR(finalHartaSaldo);
       } else {
         const liquidSaldo = selectedAccount
-          ? (Number(selectedAccount.saldo) || 0)
-          : (accounts || [])
-              .filter((a) => a.aktif && !a.harta)
-              .reduce((acc, a) => acc + (Number(a.saldo) || 0), 0);
+          ? Number(selectedAccount.saldo) || 0
+          : (accounts || []).filter((a) => a.aktif && !a.harta).reduce((acc, a) => acc + (Number(a.saldo) || 0), 0);
 
         let totalPemasukan = 0;
         let totalPengeluaran = 0;
@@ -1304,23 +1371,38 @@ export async function mount(container, params = new URLSearchParams()) {
           if (!info) return;
           const matchNode = (r, nodeId, nodeName) => {
             if (!nodeId) return false;
-            if (nodeId.startsWith('in:')) return !r.harta && r.jenis_transaksi === 'Pemasukan' && (r.kelompok || 'Pemasukan') === nodeName;
-            if (nodeId.startsWith('out:')) return !r.harta && r.jenis_transaksi === 'Pengeluaran' && (r.kelompok || 'Pengeluaran') === nodeName;
-            if (nodeId.startsWith('acc:')) return !r.harta && (r.nama_rekening_sumber === nodeName || r.nama_rekening_masuk === nodeName);
+            if (nodeId.startsWith('in:'))
+              return !r.harta && r.jenis_transaksi === 'Pemasukan' && (r.kelompok || 'Pemasukan') === nodeName;
+            if (nodeId.startsWith('out:'))
+              return !r.harta && r.jenis_transaksi === 'Pengeluaran' && (r.kelompok || 'Pengeluaran') === nodeName;
+            if (nodeId.startsWith('acc:'))
+              return !r.harta && (r.nama_rekening_sumber === nodeName || r.nama_rekening_masuk === nodeName);
             return false;
           };
           const matched = currentLoadedRows.filter((r) => {
             if (info.isNode) return matchNode(r, info.id, info.name);
             if (info.fromId?.startsWith('in:') && info.toId?.startsWith('acc:')) {
-              return !r.harta && r.jenis_transaksi === 'Pemasukan' && (r.kelompok || 'Pemasukan') === info.fromName && r.nama_rekening_masuk === info.toName;
+              return (
+                !r.harta &&
+                r.jenis_transaksi === 'Pemasukan' &&
+                (r.kelompok || 'Pemasukan') === info.fromName &&
+                r.nama_rekening_masuk === info.toName
+              );
             }
             if (info.fromId?.startsWith('acc:') && info.toId?.startsWith('out:')) {
-              return !r.harta && r.jenis_transaksi === 'Pengeluaran' && r.nama_rekening_sumber === info.fromName && (r.kelompok || 'Pengeluaran') === info.toName;
+              return (
+                !r.harta &&
+                r.jenis_transaksi === 'Pengeluaran' &&
+                r.nama_rekening_sumber === info.fromName &&
+                (r.kelompok || 'Pengeluaran') === info.toName
+              );
             }
             if (info.fromId?.startsWith('acc:') && info.toId?.startsWith('acc:')) {
-              return !r.harta && r.jenis_transaksi === 'Pindah Buku' && (
-                (r.nama_rekening_sumber === info.fromName && r.nama_rekening_masuk === info.toName) ||
-                (r.nama_rekening_sumber === info.toName && r.nama_rekening_masuk === info.fromName)
+              return (
+                !r.harta &&
+                r.jenis_transaksi === 'Pindah Buku' &&
+                ((r.nama_rekening_sumber === info.fromName && r.nama_rekening_masuk === info.toName) ||
+                  (r.nama_rekening_sumber === info.toName && r.nama_rekening_masuk === info.fromName))
               );
             }
             return false;
@@ -1374,201 +1456,219 @@ export async function mount(container, params = new URLSearchParams()) {
 
   // Double click row -> open <dialog> (and [data-jump-tx] click)
   const tbodyEl = tableEl?.querySelector('tbody');
-  tbodyEl?.addEventListener('click', (e) => {
-    const jumpEl = e.target.closest('[data-jump-tx]');
-    if (jumpEl) {
-      e.preventDefault();
-      e.stopPropagation();
-      const jumpId = jumpEl.getAttribute('data-jump-tx');
-      if (jumpId) openDetailDialog(jumpId);
-    }
-  }, { signal });
+  tbodyEl?.addEventListener(
+    'click',
+    (e) => {
+      const jumpEl = e.target.closest('[data-jump-tx]');
+      if (jumpEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const jumpId = jumpEl.getAttribute('data-jump-tx');
+        if (jumpId) openDetailDialog(jumpId);
+      }
+    },
+    { signal }
+  );
 
-  tbodyEl?.addEventListener('dblclick', (e) => {
-    if (e.target.closest('a, button, input, td.dtr-control')) return;
-    const rowEl = e.target.closest('tr[data-tx-id]');
-    if (!rowEl) return;
-    const txId = rowEl.getAttribute('data-tx-id');
-    if (txId) openDetailDialog(txId, rowEl);
-  }, { signal });
+  tbodyEl?.addEventListener(
+    'dblclick',
+    (e) => {
+      if (e.target.closest('a, button, input, td.dtr-control')) return;
+      const rowEl = e.target.closest('tr[data-tx-id]');
+      if (!rowEl) return;
+      const txId = rowEl.getAttribute('data-tx-id');
+      if (txId) openDetailDialog(txId, rowEl);
+    },
+    { signal }
+  );
 
   editLinkEl?.addEventListener('click', () => MODAL?.close(), { signal });
 
   // Inline review & attachment submit inside <dialog>
-  FORM?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!currentDialogTx) return;
+  FORM?.addEventListener(
+    'submit',
+    async (e) => {
+      e.preventDefault();
+      if (!currentDialogTx) return;
 
-    const submitBtn = FORM.record;
-    submitBtn.disabled = true;
-    submitBtn.value = 'Menyimpan...';
+      const submitBtn = FORM.record;
+      submitBtn.disabled = true;
+      submitBtn.value = 'Menyimpan...';
 
-    try {
-      const files = Array.from(modalAttachmentInput?.files || []);
-      const uploadedNames = [];
-      for (const file of files) {
-        const savedName = await uploadAttachment(generateAttachmentFilename(file.name), file);
-        uploadedNames.push(savedName);
+      try {
+        const files = Array.from(modalAttachmentInput?.files || []);
+        const uploadedNames = [];
+        for (const file of files) {
+          const savedName = await uploadAttachment(generateAttachmentFilename(file.name), file);
+          uploadedNames.push(savedName);
+        }
+
+        const existing = parseAttachmentList(currentDialogTx.attachment);
+        const merged = [...existing, ...uploadedNames];
+        const attachmentValue = merged.length === 0 ? null : merged.length === 1 ? merged[0] : JSON.stringify(merged);
+
+        await transaksiModel.updateTransaksi(currentDialogTx.id, {
+          jenis_transaksi: currentDialogTx.jenis_transaksi,
+          harta: Boolean(currentDialogTx.harta),
+          rutin: Boolean(currentDialogTx.rutin),
+          barang: currentDialogTx.barang,
+          kelompok: currentDialogTx.kelompok ?? null,
+          rekening_sumber: currentDialogTx.rekening_sumber ?? null,
+          rekening_masuk: currentDialogTx.rekening_masuk ?? null,
+          nominal: Number(currentDialogTx.nominal ?? 0),
+          nominal_asing: Number(currentDialogTx.nominal_asing ?? 0),
+          kuantitas: Number(currentDialogTx.kuantitas ?? 1),
+          penyusutan_bunga: Number(currentDialogTx.penyusutan_bunga ?? 0),
+          tanggal: currentDialogTx.tanggal,
+          relasi_transaksi: currentDialogTx.relasi_transaksi ?? null,
+          attachment: attachmentValue,
+          keterangan: currentDialogTx.keterangan ?? null,
+          review: FORM.review.value.trim() || null
+        });
+
+        window.dispatchEvent(
+          new CustomEvent('aruslog:db-updated', { detail: { source: 'review', id: currentDialogTx.id } })
+        );
+        showAlert('Review & lampiran berhasil disimpan.', 'success');
+        MODAL.close();
+        await refreshDashboard();
+      } catch (err) {
+        console.error('Gagal menyimpan review:', err);
+        showAlert(err?.message || 'Gagal menyimpan review & lampiran.', 'danger');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.value = 'Simpan Review & Lampiran';
+      }
+    },
+    { signal }
+  );
+
+  disposeHartaBtn?.addEventListener(
+    'click',
+    async () => {
+      if (!currentDialogTx) return;
+      const tx = currentDialogTx;
+      const sisaQty = Math.max(0, Number(disposeHartaBtn.dataset.sisaQty || tx.kuantitas || 1));
+      if (sisaQty <= 0) return;
+
+      const dep = computeRowDepreciation(tx);
+      const effNom = dep ? dep.unitNow : Number(tx.nominal) || 0;
+
+      let action = 'sell';
+      if (window.Swal?.fire) {
+        const choice = await window.Swal.fire({
+          title: 'Hapus / Jual Aset',
+          html: /*html*/ `<div class="text-start small">Pilih tindakan untuk <strong>${escapeHtml(tx.barang || 'Aset')}</strong> (sisa <strong>${sisaQty} Qty</strong>):<br><br><strong>Dijual:</strong> Catat hasil penjualan masuk ke rekening kas.<br><strong>Hapus Tanpa Dijual:</strong> Keluarkan dari aset harta (rusak/hilang/dihapusbukukan).</div>`,
+          icon: 'question',
+          target: '#tx-detail-dialog',
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Dijual',
+          denyButtonText: 'Hapus Tanpa Dijual',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#04a5e5',
+          denyButtonColor: '#dc3545'
+        });
+        if (choice.isConfirmed) action = 'sell';
+        else if (choice.isDenied) action = 'writeoff';
+        else return;
       }
 
-      const existing = parseAttachmentList(currentDialogTx.attachment);
-      const merged = [...existing, ...uploadedNames];
-      const attachmentValue = merged.length === 0
-        ? null
-        : merged.length === 1
-          ? merged[0]
-          : JSON.stringify(merged);
+      if (action === 'sell') {
+        MODAL.close();
+        window.location.hash = `#/record?sell_harta=${encodeURIComponent(tx.id)}`;
+        return;
+      }
 
-      await transaksiModel.updateTransaksi(currentDialogTx.id, {
-        jenis_transaksi: currentDialogTx.jenis_transaksi,
-        harta: Boolean(currentDialogTx.harta),
-        rutin: Boolean(currentDialogTx.rutin),
-        barang: currentDialogTx.barang,
-        kelompok: currentDialogTx.kelompok ?? null,
-        rekening_sumber: currentDialogTx.rekening_sumber ?? null,
-        rekening_masuk: currentDialogTx.rekening_masuk ?? null,
-        nominal: Number(currentDialogTx.nominal ?? 0),
-        nominal_asing: Number(currentDialogTx.nominal_asing ?? 0),
-        kuantitas: Number(currentDialogTx.kuantitas ?? 1),
-        penyusutan_bunga: Number(currentDialogTx.penyusutan_bunga ?? 0),
-        tanggal: currentDialogTx.tanggal,
-        relasi_transaksi: currentDialogTx.relasi_transaksi ?? null,
-        attachment: attachmentValue,
-        keterangan: currentDialogTx.keterangan ?? null,
-        review: FORM.review.value.trim() || null
-      });
-
-      window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'review', id: currentDialogTx.id } }));
-      showAlert('Review & lampiran berhasil disimpan.', 'success');
-      MODAL.close();
-      await refreshDashboard();
-    } catch (err) {
-      console.error('Gagal menyimpan review:', err);
-      showAlert(err?.message || 'Gagal menyimpan review & lampiran.', 'danger');
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.value = 'Simpan Review & Lampiran';
-    }
-  }, { signal });
-
-  disposeHartaBtn?.addEventListener('click', async () => {
-    if (!currentDialogTx) return;
-    const tx = currentDialogTx;
-    const sisaQty = Math.max(0, Number(disposeHartaBtn.dataset.sisaQty || tx.kuantitas || 1));
-    if (sisaQty <= 0) return;
-
-    const dep = computeRowDepreciation(tx);
-    const effNom = dep ? dep.unitNow : (Number(tx.nominal) || 0);
-
-    let action = 'sell';
-    if (window.Swal?.fire) {
-      const choice = await window.Swal.fire({
-        title: 'Hapus / Jual Aset',
-        html: `<div class="text-start small">Pilih tindakan untuk <strong>${escapeHtml(tx.barang || 'Aset')}</strong> (sisa <strong>${sisaQty} Qty</strong>):<br><br><strong>Dijual:</strong> Catat hasil penjualan masuk ke rekening kas.<br><strong>Hapus Tanpa Dijual:</strong> Keluarkan dari aset harta (rusak/hilang/dihapusbukukan).</div>`,
-        icon: 'question',
-        target: '#tx-detail-dialog',
-        showDenyButton: true,
-        showCancelButton: true,
-        confirmButtonText: 'Dijual',
-        denyButtonText: 'Hapus Tanpa Dijual',
-        cancelButtonText: 'Batal',
-        confirmButtonColor: '#04a5e5',
-        denyButtonColor: '#dc3545'
-      });
-      if (choice.isConfirmed) action = 'sell';
-      else if (choice.isDenied) action = 'writeoff';
-      else return;
-    }
-
-    if (action === 'sell') {
-      MODAL.close();
-      window.location.hash = `#/record?sell_harta=${encodeURIComponent(tx.id)}`;
-      return;
-    }
-
-    let qtyToDispose = sisaQty;
-    if (sisaQty > 1 && window.Swal?.fire) {
-      const qtyPrompt = await window.Swal.fire({
-        title: 'Jumlah Unit Dihapus',
-        input: 'number',
-        inputValue: sisaQty,
-        inputAttributes: { min: 1, max: sisaQty, step: 1 },
-        target: '#tx-detail-dialog',
-        showCancelButton: true,
-        confirmButtonText: 'Hapus Aset',
-        cancelButtonText: 'Batal',
-        confirmButtonColor: '#dc3545',
-        inputValidator: (val) => {
-          const n = Number(val);
-          if (!Number.isFinite(n) || n <= 0 || n > sisaQty) {
-            return `Masukkan jumlah antara 1 dan ${sisaQty}`;
+      let qtyToDispose = sisaQty;
+      if (sisaQty > 1 && window.Swal?.fire) {
+        const qtyPrompt = await window.Swal.fire({
+          title: 'Jumlah Unit Dihapus',
+          input: 'number',
+          inputValue: sisaQty,
+          inputAttributes: { min: 1, max: sisaQty, step: 1 },
+          target: '#tx-detail-dialog',
+          showCancelButton: true,
+          confirmButtonText: 'Hapus Aset',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#dc3545',
+          inputValidator: (val) => {
+            const n = Number(val);
+            if (!Number.isFinite(n) || n <= 0 || n > sisaQty) {
+              return `Masukkan jumlah antara 1 dan ${sisaQty}`;
+            }
+            return null;
           }
-          return null;
-        }
-      });
-      if (!qtyPrompt.isConfirmed) return;
-      qtyToDispose = Number(qtyPrompt.value);
-    }
+        });
+        if (!qtyPrompt.isConfirmed) return;
+        qtyToDispose = Number(qtyPrompt.value);
+      }
 
-    try {
-      await transaksiModel.insertTransaksi({
-        jenis_transaksi: 'Pengeluaran',
-        harta: true,
-        rutin: false,
-        barang: tx.barang || 'Penghapusan Aset',
-        kelompok: tx.kelompok || null,
-        rekening_sumber: tx.rekening_masuk,
-        rekening_masuk: null,
-        nominal: effNom,
-        nominal_asing: 0,
-        kuantitas: qtyToDispose,
-        penyusutan_bunga: 0,
-        tanggal: formatDBDate(new Date()),
-        relasi_transaksi: tx.id,
-        attachment: null,
-        keterangan: 'Penghapusan aset tanpa dijual',
-        review: null
-      });
-      MODAL.close();
-      showAlert(`Aset "${tx.barang}" (${qtyToDispose} Qty) berhasil dihapusbukukan.`, 'success');
-      await refreshDashboard();
-    } catch (err) {
-      showAlert(err?.message || 'Gagal menghapus aset.', 'danger');
-    }
-  }, { signal });
+      try {
+        await transaksiModel.insertTransaksi({
+          jenis_transaksi: 'Pengeluaran',
+          harta: true,
+          rutin: false,
+          barang: tx.barang || 'Penghapusan Aset',
+          kelompok: tx.kelompok || null,
+          rekening_sumber: tx.rekening_masuk,
+          rekening_masuk: null,
+          nominal: effNom,
+          nominal_asing: 0,
+          kuantitas: qtyToDispose,
+          penyusutan_bunga: 0,
+          tanggal: formatDBDate(new Date()),
+          relasi_transaksi: tx.id,
+          attachment: null,
+          keterangan: 'Penghapusan aset tanpa dijual',
+          review: null
+        });
+        MODAL.close();
+        showAlert(`Aset "${tx.barang}" (${qtyToDispose} Qty) berhasil dihapusbukukan.`, 'success');
+        await refreshDashboard();
+      } catch (err) {
+        showAlert(err?.message || 'Gagal menghapus aset.', 'danger');
+      }
+    },
+    { signal }
+  );
 
-  deleteBtnEl?.addEventListener('click', async () => {
-    if (!currentDialogTx) return;
+  deleteBtnEl?.addEventListener(
+    'click',
+    async () => {
+      if (!currentDialogTx) return;
 
-    let confirmed = false;
-    if (window.Swal?.fire) {
-      const result = await window.Swal.fire({
-        title: `Hapus ${MODAL.querySelector('#dialog-title').textContent}..?`,
-        text: 'Tindakan ini tidak bisa dikembalikan',
-        icon: 'warning',
-        target: '#tx-detail-dialog',
-        showCancelButton: true,
-        confirmButtonColor: '#d20f39',
-        confirmButtonText: 'Ya, Hapus',
-        cancelButtonText: 'Batal'
-      });
-      confirmed = Boolean(result.isConfirmed);
-    } else {
-      confirmed = window.confirm(`Hapus transaksi #${String(currentDialogTx.id).padStart(4, '0')}?`);
-    }
+      let confirmed = false;
+      if (window.Swal?.fire) {
+        const result = await window.Swal.fire({
+          title: `Hapus ${MODAL.querySelector('#dialog-title').textContent}..?`,
+          text: 'Tindakan ini tidak bisa dikembalikan',
+          icon: 'warning',
+          target: '#tx-detail-dialog',
+          showCancelButton: true,
+          confirmButtonColor: '#d20f39',
+          confirmButtonText: 'Ya, Hapus',
+          cancelButtonText: 'Batal'
+        });
+        confirmed = Boolean(result.isConfirmed);
+      } else {
+        confirmed = window.confirm(`Hapus transaksi #${String(currentDialogTx.id).padStart(4, '0')}?`);
+      }
 
-    if (!confirmed) return;
+      if (!confirmed) return;
 
-    try {
-      await transaksiModel.deleteTransaksi(currentDialogTx.id);
-      MODAL.close();
-      showAlert('Transaksi berhasil dihapus.', 'success');
-      await refreshDashboard();
-    } catch (err) {
-      console.error('Gagal menghapus transaksi:', err);
-      showAlert(err?.message || 'Gagal menghapus transaksi.', 'danger');
-    }
-  }, { signal });
+      try {
+        await transaksiModel.deleteTransaksi(currentDialogTx.id);
+        MODAL.close();
+        showAlert('Transaksi berhasil dihapus.', 'success');
+        await refreshDashboard();
+      } catch (err) {
+        console.error('Gagal menghapus transaksi:', err);
+        showAlert(err?.message || 'Gagal menghapus transaksi.', 'danger');
+      }
+    },
+    { signal }
+  );
 
   dbUpdatedHandler = () => {
     refreshDashboard();

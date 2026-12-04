@@ -80,18 +80,24 @@ function renderHutangMetaHtml(acc, saldo) {
     const barPct = Math.min(100, Math.round(utilPct));
     const barClass = utilPct >= 80 ? 'bg-danger' : utilPct >= 50 ? 'bg-warning' : 'bg-success';
     parts.push(
-      `<div class="mt-1">` +
-      `<div class="progress" style="height: 6px;"><div class="progress-bar ${barClass}" style="width: ${barPct}%"></div></div>` +
-      `<div class="small text-muted mt-1">Limit: ${escapeHtml(formatIDR(limitKredit))} / Sisa: ${escapeHtml(formatIDR(sisa))}</div>` +
-      `</div>`
+      /*html*/ `<div class="mt-1">` +
+        /*html*/ `<div class="progress" style="height: 6px;"><div class="progress-bar ${barClass}" style="width: ${barPct}%"></div></div>` +
+        /*html*/ `<div class="small text-muted mt-1">Limit: ${escapeHtml(formatIDR(limitKredit))} / Sisa: ${escapeHtml(formatIDR(sisa))}</div>` +
+        `</div>`
     );
   }
   const tglJatuhTempo = Number(acc.tgl_jatuh_tempo ?? 0);
   if (Number.isInteger(tglJatuhTempo) && tglJatuhTempo >= 1 && tglJatuhTempo <= 31) {
     const days = getDaysUntilDayOfMonth(tglJatuhTempo);
-    const badgeClass = days !== null && days <= 3 ? 'text-bg-danger' : days !== null && days <= 7 ? 'text-bg-warning' : 'text-bg-secondary';
-    const text = days === 0 ? `Jatuh tempo hari ini (tgl ${tglJatuhTempo})` : `Jatuh tempo tgl ${tglJatuhTempo} (${days} hr lagi)`;
-    parts.push(`<div class="mt-1"><span class="badge ${badgeClass}">${escapeHtml(text)}</span></div>`);
+    const badgeClass =
+      days !== null && days <= 3
+        ? 'text-bg-danger'
+        : days !== null && days <= 7
+          ? 'text-bg-warning'
+          : 'text-bg-secondary';
+    const text =
+      days === 0 ? `Jatuh tempo hari ini (tgl ${tglJatuhTempo})` : `Jatuh tempo tgl ${tglJatuhTempo} (${days} hr lagi)`;
+    parts.push(/*html*/ `<div class="mt-1"><span class="badge ${badgeClass}">${escapeHtml(text)}</span></div>`);
   }
   return parts.join('');
 }
@@ -121,7 +127,9 @@ function destroyDatePicker() {
 function destroyModal() {
   for (const fp of [fpTglDibuat, fpTglDitutup]) {
     if (fp) {
-      try { fp.destroy(); } catch { }
+      try {
+        fp.destroy();
+      } catch {}
     }
   }
   fpTglDibuat = null;
@@ -161,7 +169,7 @@ function renderSummarySection(summary, jenisRows) {
   jenisContainer.innerHTML = JENIS_UANG.map((jenis) => {
     const meta = getJenisUangMeta(jenis);
     const amount = saldoByJenis.get(jenis) ?? 0;
-    return `
+    return /*html*/ `
       <div class="col-12 col-md-4">
         <div class="card border-0 border-start border-4 ${meta.borderClass} shadow-sm rounded-4 h-100">
           <div class="card-body py-3 px-3 d-flex align-items-center justify-content-between">
@@ -191,9 +199,9 @@ async function renderCashFlowChart(prefetched = null) {
   const [allFlowRows, perAccountRows] = prefetched
     ? [prefetched.allFlowRows, prefetched.perAccountRows]
     : await Promise.all([
-      rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
-      rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
-    ]);
+        rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
+        rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
+      ]);
 
   if (!isMounted) return;
   destroyChart();
@@ -223,10 +231,7 @@ async function renderCashFlowChart(prefetched = null) {
       if (!byAccount.has(key)) {
         byAccount.set(key, { name: row.nama || `Rekening #${key}`, data: [] });
       }
-      byAccount.get(key).data.push([
-        Date.parse(`${row.tanggal}T00:00:00Z`),
-        Number(row.saldo ?? 0)
-      ]);
+      byAccount.get(key).data.push([Date.parse(`${row.tanggal}T00:00:00Z`), Number(row.saldo ?? 0)]);
     }
     for (const accSeries of byAccount.values()) {
       if (accSeries.data.length > 0) {
@@ -240,7 +245,8 @@ async function renderCashFlowChart(prefetched = null) {
   }
 
   if (series.length === 0) {
-    chartContainer.innerHTML = '<div class="text-center text-muted py-5">Tidak ada data arus kas pada rentang tanggal ini.</div>';
+    chartContainer.innerHTML =
+      '<div class="text-center text-muted py-5">Tidak ada data arus kas pada rentang tanggal ini.</div>';
     return;
   }
 
@@ -361,7 +367,9 @@ async function handleFormSubmit(event) {
     tgl_jatuh_tempo: isHutang ? parseDay(form.querySelector('#rek-tgl-jatuh-tempo').value) : null,
     tgl_dibuat: form.querySelector('#rek-tgl-dibuat').value.trim() || null,
     aktif: form.querySelector('#rek-aktif').checked,
-    tgl_ditutup: form.querySelector('#rek-aktif').checked ? null : (form.querySelector('#rek-tgl-ditutup').value.trim() || null),
+    tgl_ditutup: form.querySelector('#rek-aktif').checked
+      ? null
+      : form.querySelector('#rek-tgl-ditutup').value.trim() || null,
     keterangan: form.querySelector('#rek-keterangan').value.trim() || null
   };
 
@@ -478,10 +486,10 @@ function initDatePicker() {
 
 function buildSkeletonHtml() {
   const jenisOptions = JENIS_UANG.map(
-    (j) => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`
+    (j) => /*html*/ `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`
   ).join('');
 
-  return `
+  return /*html*/ `
     <div class="container py-2">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h1 class="h5 fw-bold mb-0"><i class="fas fa-wallet me-2" style="color: var(--primary-color);" aria-hidden="true"></i>Rekening</h1>
@@ -683,14 +691,24 @@ export async function mount(container, _params) {
           render: (_item, _type, row) => {
             const saldo = Number(row.saldo ?? 0);
             const hartaBadge = row.harta ? '<span class="badge rounded-pill bg-danger ms-1">Properti</span>' : '';
-            const hutangBadge = (!row.harta && (row.hutang || saldo < 0))
-              ? '<span class="badge rounded-pill bg-warning text-dark ms-1">Hutang/CC</span>'
+            const hutangBadge =
+              !row.harta && (row.hutang || saldo < 0)
+                ? '<span class="badge rounded-pill bg-warning text-dark ms-1">Hutang/CC</span>'
+                : '';
+            const inactiveBadge = !row.aktif
+              ? '<span class="badge rounded-pill bg-secondary ms-1">Nonaktif</span>'
               : '';
-            const inactiveBadge = !row.aktif ? '<span class="badge rounded-pill bg-secondary ms-1">Nonaktif</span>' : '';
-            const noAsli = row.no_asli ? `<div class="kuitansi small fst-italic">No./Ref. Sebenarnya : ${escapeHtml(row.no_asli)}</div>` : '';
-            const dibuat = row.tgl_dibuat ? `<div class="kuitansi small fst-italic">Dibuat : ${escapeHtml(toDateShortMonth(row.tgl_dibuat))}</div>` : '';
-            const ditutup = !row.aktif && row.tgl_ditutup ? `<div class="kuitansi small fst-italic">Ditutup : ${escapeHtml(toDateShortMonth(row.tgl_ditutup))}</div>` : '';
-            return `
+            const noAsli = row.no_asli
+              ? /*html*/ `<div class="kuitansi small fst-italic">No./Ref. Sebenarnya : ${escapeHtml(row.no_asli)}</div>`
+              : '';
+            const dibuat = row.tgl_dibuat
+              ? /*html*/ `<div class="kuitansi small fst-italic">Dibuat : ${escapeHtml(toDateShortMonth(row.tgl_dibuat))}</div>`
+              : '';
+            const ditutup =
+              !row.aktif && row.tgl_ditutup
+                ? /*html*/ `<div class="kuitansi small fst-italic">Ditutup : ${escapeHtml(toDateShortMonth(row.tgl_ditutup))}</div>`
+                : '';
+            return /*html*/ `
               <div><strong>${escapeHtml(String(row.nama || '').toUpperCase())}&nbsp;${hartaBadge}${hutangBadge}${inactiveBadge}</strong></div>
               ${noAsli}
               ${dibuat}
@@ -710,12 +728,12 @@ export async function mount(container, _params) {
             const nominalAsing = row.nominal_asing || '';
             if (nominalAsing.length > 0) {
               const asingFmt = Number(row.saldo_asing ?? 0).toLocaleString('id-ID');
-              return `
+              return /*html*/ `
                 <span class="nominal fw-bold text-primary">${escapeHtml(asingFmt)} ${escapeHtml(nominalAsing)}</span><br>
                 <span class="small text-secondary">Rp.&nbsp;${escapeHtml(idrFmt)},-</span>
               `;
             }
-            return `<span class="nominal fw-bold text-primary">Rp.&nbsp;${escapeHtml(idrFmt)},-</span>`;
+            return /*html*/ `<span class="nominal fw-bold text-primary">Rp.&nbsp;${escapeHtml(idrFmt)},-</span>`;
           }
         },
         {
@@ -730,7 +748,7 @@ export async function mount(container, _params) {
             };
             const jenis = val || '';
             const colorClass = colorMap[jenis] || 'text-secondary';
-            return `<span class="${colorClass}">${escapeHtml(jenis || 'Tidak Ditentukan')}</span>`;
+            return /*html*/ `<span class="${colorClass}">${escapeHtml(jenis || 'Tidak Ditentukan')}</span>`;
           }
         },
         {
@@ -741,7 +759,8 @@ export async function mount(container, _params) {
         {
           data: 'id',
           title: '',
-          render: (id) => `<button type="button" class="btn btn-sm btn-link btn-edit-rekening" data-id="${escapeHtml(id)}" title="Edit Rekening" aria-label="Edit Rekening"><i class="fas fa-pen"></i></button>`
+          render: (id) =>
+            /*html*/ `<button type="button" class="btn btn-sm btn-link btn-edit-rekening" data-id="${escapeHtml(id)}" title="Edit Rekening" aria-label="Edit Rekening"><i class="fas fa-pen"></i></button>`
         }
       ],
       initComplete() {
@@ -757,7 +776,8 @@ export async function mount(container, _params) {
 
         const tipeCol = this.api().column(3);
         const tipeSelect = document.createElement('select');
-        tipeSelect.className = 'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
+        tipeSelect.className =
+          'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
         tipeSelect.style.minWidth = '112px';
         tipeSelect.style.width = 'auto';
         tipeSelect.style.cursor = 'pointer';
@@ -775,13 +795,16 @@ export async function mount(container, _params) {
 
         const jenisCol = this.api().column(5);
         const jenisSelect = document.createElement('select');
-        jenisSelect.className = 'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
+        jenisSelect.className =
+          'form-select form-select-sm bg-transparent fw-bold mx-auto border-0 shadow-none text-white';
         jenisSelect.style.minWidth = '112px';
         jenisSelect.style.width = 'auto';
         jenisSelect.style.cursor = 'pointer';
         jenisSelect.innerHTML = [
           '<option value="" class="fw-semibold">Jenis Uang</option>',
-          ...JENIS_UANG.map((j) => `<option value="${escapeHtml(j)}" class="fw-semibold">${escapeHtml(j)}</option>`)
+          ...JENIS_UANG.map(
+            (j) => /*html*/ `<option value="${escapeHtml(j)}" class="fw-semibold">${escapeHtml(j)}</option>`
+          )
         ].join('');
         jenisSelect.addEventListener('change', function () {
           currentJenisFilter = this.value;
@@ -793,7 +816,8 @@ export async function mount(container, _params) {
         rowEl.setAttribute('data-id', String(rowData.id));
         rowEl.setAttribute('title', 'Klik 2x untuk melihat mutasi rekening');
         rowEl.querySelectorAll('td').forEach((td, index) => {
-          const label = index === 3 ? 'Nama' : index === 5 ? 'Jenis Uang' : this.api().column(index).header().textContent;
+          const label =
+            index === 3 ? 'Nama' : index === 5 ? 'Jenis Uang' : this.api().column(index).header().textContent;
           td.setAttribute('data-label', label);
         });
       }
@@ -855,9 +879,8 @@ export async function mount(container, _params) {
               const calRect = cal.getBoundingClientRect();
               const calH = calRect.height || cal.offsetHeight || 320;
               const calW = calRect.width || cal.offsetWidth || 320;
-              const top = rect.bottom + 6 + calH > window.innerHeight
-                ? Math.max(8, rect.top - calH - 6)
-                : rect.bottom + 6;
+              const top =
+                rect.bottom + 6 + calH > window.innerHeight ? Math.max(8, rect.top - calH - 6) : rect.bottom + 6;
               const left = Math.max(8, Math.min(window.innerWidth - calW - 8, rect.left + (rect.width - calW) / 2));
               cal.style.position = 'fixed';
               cal.style.top = `${top}px`;

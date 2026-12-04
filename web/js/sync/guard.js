@@ -6,7 +6,9 @@ import { escapeHtml } from '../utils.js';
 export async function getLocalDbStats() {
   const [rekRow, txRow, localFile] = await Promise.all([
     db.queryOne('SELECT COUNT(*) AS cnt FROM REKENING').catch(() => ({ cnt: 0 })),
-    db.queryOne('SELECT COUNT(*) AS cnt, MAX(tanggal) AS last_date FROM TRANSAKSI').catch(() => ({ cnt: 0, last_date: null })),
+    db
+      .queryOne('SELECT COUNT(*) AS cnt, MAX(tanggal) AS last_date FROM TRANSAKSI')
+      .catch(() => ({ cnt: 0, last_date: null })),
     getConnectedLocalFile()
   ]);
 
@@ -44,7 +46,7 @@ export async function signInGoogleWithProtection() {
     const res = await window.Swal.fire({
       title: 'Sinkronkan dengan Google Drive?',
       icon: 'question',
-      html: `
+      html: /*html*/ `
         <div class="text-start small">
           <div class="p-2 rounded border mb-2 bg-light">
             <strong>Data Lokal (${escapeHtml(localSource)}):</strong><br>
@@ -103,17 +105,14 @@ export async function signInGoogleWithProtection() {
 export async function guardLocalImportWhileSignedIn(incomingLabel = 'file SQLite lokal') {
   if (!gdrive.isSignedIn()) return 'proceed';
 
-  const [stats, profile] = await Promise.all([
-    getLocalDbStats(),
-    Promise.resolve(gdrive.getUserProfile())
-  ]);
+  const [stats, profile] = await Promise.all([getLocalDbStats(), Promise.resolve(gdrive.getUserProfile())]);
   const accountLabel = profile?.email || profile?.name || 'Google Drive';
 
   if (window.Swal?.fire) {
     const res = await window.Swal.fire({
       title: 'Sedang Terhubung ke Google Drive',
       icon: 'warning',
-      html: `
+      html: /*html*/ `
         <div class="text-start small">
           <p class="mb-2">Anda sedang masuk sebagai <strong>${escapeHtml(accountLabel)}</strong> (${escapeHtml(stats.rekeningCount)} rekening, ${escapeHtml(stats.txCount)} transaksi).</p>
           <p class="mb-0">Anda akan memuat <strong>${escapeHtml(incomingLabel)}</strong>. Pilih tindakan agar data Google Drive tidak tertimpa tanpa sengaja:</p>

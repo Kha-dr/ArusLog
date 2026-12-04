@@ -18,7 +18,7 @@ import { signInGoogleWithProtection, guardLocalImportWhileSignedIn } from '../sy
 export const title = 'Pengaturan';
 
 const STYLE_ID = 'aruslog-databases-styles';
-const DATABASES_CSS = `
+const DATABASES_CSS = /*css*/ `
   .db-title {
     color: var(--primary-color);
     font-family: var(--font-head);
@@ -161,11 +161,23 @@ async function runAction(btn, fn, errPrefix = 'Gagal') {
   }
 }
 
-async function confirmDialog({ title: dlgTitle, text, icon = 'warning', confirmButtonText = 'Ya, Lanjutkan', confirmButtonColor = '#04a5e5' }) {
+async function confirmDialog({
+  title: dlgTitle,
+  text,
+  icon = 'warning',
+  confirmButtonText = 'Ya, Lanjutkan',
+  confirmButtonColor = '#04a5e5'
+}) {
   if (window.Swal?.fire) {
     const res = await window.Swal.fire({
-      title: dlgTitle, text, icon, showCancelButton: true,
-      confirmButtonText, cancelButtonText: 'Batal', confirmButtonColor, reverseButtons: true
+      title: dlgTitle,
+      text,
+      icon,
+      showCancelButton: true,
+      confirmButtonText,
+      cancelButtonText: 'Batal',
+      confirmButtonColor,
+      reverseButtons: true
     });
     return Boolean(res.isConfirmed);
   }
@@ -176,7 +188,11 @@ async function refreshSyncStatus() {
   if (!isMounted || !rootContainer) return;
   const state = gdrive.getSyncState();
   let storageMode = 'unavailable';
-  try { storageMode = await db.getStorageMode(); } catch { /* ignore */ }
+  try {
+    storageMode = await db.getStorageMode();
+  } catch {
+    /* ignore */
+  }
   if (!isMounted || !rootContainer) return;
 
   const badge = $('#db-drive-status-badge');
@@ -198,16 +214,25 @@ async function refreshSyncStatus() {
   const pendingEl = $('#db-drive-pending-badge');
   if (pendingEl) {
     pendingEl.classList.toggle('d-none', !(state.pendingDeltas > 0));
-    if (state.pendingDeltas > 0) pendingEl.textContent = `${state.pendingDeltas} pending delta`;
+    if (state.pendingDeltas > 0) pendingEl.textContent = /*css*/ `${state.pendingDeltas} pending delta`;
   }
 
   const signInBtn = $('#btn-drive-signin');
   const syncBtn = $('#btn-drive-sync');
   const signOutBtn = $('#btn-drive-signout');
   const compactBtn = $('#btn-drive-compact');
-  if (signInBtn) { signInBtn.classList.toggle('d-none', state.signedIn); signInBtn.disabled = !state.configured; }
-  if (syncBtn) { syncBtn.classList.toggle('d-none', !state.signedIn); syncBtn.disabled = !state.signedIn; }
-  if (signOutBtn) { signOutBtn.classList.toggle('d-none', !state.signedIn); signOutBtn.disabled = !state.signedIn; }
+  if (signInBtn) {
+    signInBtn.classList.toggle('d-none', state.signedIn);
+    signInBtn.disabled = !state.configured;
+  }
+  if (syncBtn) {
+    syncBtn.classList.toggle('d-none', !state.signedIn);
+    syncBtn.disabled = !state.signedIn;
+  }
+  if (signOutBtn) {
+    signOutBtn.classList.toggle('d-none', !state.signedIn);
+    signOutBtn.disabled = !state.signedIn;
+  }
   if (compactBtn) compactBtn.disabled = !state.signedIn;
 }
 
@@ -216,9 +241,14 @@ async function resolveDriveConflict(info) {
     const res = await window.Swal.fire({
       title: 'Konflik Sinkronisasi Google Drive',
       text: `Salinan Drive (${info.remoteModifiedTime || 'baru'}) lebih baru dari lokal (${info.localModifiedTime || 'tidak diketahui'}). Pilih tindakan:`,
-      icon: 'warning', showCancelButton: true, showDenyButton: true,
-      confirmButtonText: 'Timpa Drive', denyButtonText: 'Muat Salinan Drive', cancelButtonText: 'Batal',
-      confirmButtonColor: '#d20f39', denyButtonColor: '#04a5e5'
+      icon: 'warning',
+      showCancelButton: true,
+      showDenyButton: true,
+      confirmButtonText: 'Timpa Drive',
+      denyButtonText: 'Muat Salinan Drive',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#d20f39',
+      denyButtonColor: '#04a5e5'
     });
     if (res.isConfirmed) {
       const forced = await gdrive.saveToDrive({ force: true });
@@ -237,12 +267,13 @@ async function resolveDriveConflict(info) {
 
 async function handleDriveSync() {
   const state = gdrive.getSyncState();
-  const res = (state.dirty || state.pendingDeltas > 0) ? await gdrive.saveToDrive() : await gdrive.pullIfNewer();
+  const res = state.dirty || state.pendingDeltas > 0 ? await gdrive.saveToDrive() : await gdrive.pullIfNewer();
   if (!isMounted) return;
   if (res?.status === 'conflict') await resolveDriveConflict(res);
   else if (res?.status === 'saved') showAlert('Database berhasil disimpan ke Google Drive.', 'success');
   else if (res?.status === 'pulled') showAlert('Database terbaru dimuat dari Google Drive.', 'success');
-  else if (res?.status === 'offline') showAlert('Sedang offline. Perubahan ditandai untuk sinkronisasi nanti.', 'warning');
+  else if (res?.status === 'offline')
+    showAlert('Sedang offline. Perubahan ditandai untuk sinkronisasi nanti.', 'warning');
   else if (res?.status === 'unauthenticated') showAlert('Silakan masuk ke Google Drive terlebih dahulu.', 'warning');
   else showAlert('Database sudah sinkron dengan Google Drive.', 'info');
 }
@@ -254,7 +285,8 @@ async function handleRestoreSqlite(event) {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!isMounted) return;
-    const validHeader = bytes.byteLength >= SQLITE_MAGIC.length && [...SQLITE_MAGIC].every((ch, i) => bytes[i] === ch.charCodeAt(0));
+    const validHeader =
+      bytes.byteLength >= SQLITE_MAGIC.length && [...SQLITE_MAGIC].every((ch, i) => bytes[i] === ch.charCodeAt(0));
     if (!validHeader) {
       showAlert('File yang dipilih bukan database SQLite yang valid.', 'danger');
       return;
@@ -264,8 +296,10 @@ async function handleRestoreSqlite(event) {
 
     if (decision === 'proceed') {
       const ok = await confirmDialog({
-        title: 'Pulihkan Database SQLite?', text: `Database lokal saat ini akan digantikan oleh "${file.name}".`,
-        confirmButtonText: 'Ya, Pulihkan', confirmButtonColor: '#d20f39'
+        title: 'Pulihkan Database SQLite?',
+        text: `Database lokal saat ini akan digantikan oleh "${file.name}".`,
+        confirmButtonText: 'Ya, Pulihkan',
+        confirmButtonColor: '#d20f39'
       });
       if (!ok || !isMounted) return;
     }
@@ -285,7 +319,7 @@ async function handleRestoreSqlite(event) {
 }
 
 function buildHtml(clientId) {
-  return `
+  return /*html*/ `
     <div class="container py-3 pb-5">
       <div class="row g-3 justify-content-center">
         <div class="col-12 col-lg-8 d-flex flex-column gap-3">
@@ -357,7 +391,9 @@ function buildHtml(clientId) {
                 <label for="db-sqlite-restore-file" class="form-label small mb-2 fw-semibold" title="Lampiran gambar/PDF disimpan terpisah dari file .sqlite">Restore SQLite (.sqlite / .db)</label>
                 <input type="file" id="db-sqlite-restore-file" class="form-control" accept=".sqlite,.db,.sqlite3">
               </div>
-              ${isFileSystemAccessSupported() ? `
+              ${
+                isFileSystemAccessSupported()
+                  ? `
               <div class="d-flex flex-column gap-2 pt-2 border-top">
                 <div class="d-flex mb-2 justify-content-between align-items-center small">
                   <span class="text-muted">Penyimpanan Lokal</span>
@@ -369,7 +405,9 @@ function buildHtml(clientId) {
                   </button>
                   <button type="button" id="btn-disconnect-local-sqlite" class="btn btn-outline-secondary btn-sm py-2 d-none"><i class="fas fa-unlink me-1"></i>Putuskan</button>
                 </div>
-              </div>` : ''}
+              </div>`
+                  : ''
+              }
               <div class="row g-2 pt-2 border-top">
                 <div class="col-12 col-sm-6">
                   <button type="button" id="btn-reinitialize-sql" class="btn db-btn-danger btn-sm py-2 w-100" title="Ringkas transaksi menjadi Saldo Awal"><i class="fas fa-sync-alt me-1"></i>Reinitialize SQL</button>
@@ -422,18 +460,26 @@ export async function mount(container, _params) {
     showAlert(val ? 'Token Refresh Relay URL disimpan.' : 'Token Refresh Relay URL dihapus.', 'success');
     refreshSyncStatus();
   });
-  $('#btn-drive-signin')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const res = await signInGoogleWithProtection();
-    if (!isMounted) return;
-    if (res?.action === 'cancelled') {
-      showAlert('Sinkronisasi Google Drive dibatalkan.', 'info');
-    } else if (res?.action === 'uploaded_local') {
-      showAlert('Database lokal berhasil diunggah ke Google Drive.', 'success');
-    } else {
-      showAlert('Masuk & memuat database terbaru dari Google Drive.', 'success');
-    }
-  }, 'Gagal masuk Google Drive'));
-  $('#btn-drive-sync')?.addEventListener('click', (e) => runAction(e.currentTarget, handleDriveSync, 'Gagal sinkronisasi Drive'));
+  $('#btn-drive-signin')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const res = await signInGoogleWithProtection();
+        if (!isMounted) return;
+        if (res?.action === 'cancelled') {
+          showAlert('Sinkronisasi Google Drive dibatalkan.', 'info');
+        } else if (res?.action === 'uploaded_local') {
+          showAlert('Database lokal berhasil diunggah ke Google Drive.', 'success');
+        } else {
+          showAlert('Masuk & memuat database terbaru dari Google Drive.', 'success');
+        }
+      },
+      'Gagal masuk Google Drive'
+    )
+  );
+  $('#btn-drive-sync')?.addEventListener('click', (e) =>
+    runAction(e.currentTarget, handleDriveSync, 'Gagal sinkronisasi Drive')
+  );
   $('#btn-drive-signout')?.addEventListener('click', () => {
     gdrive.signOut();
     showAlert('Keluar dari Google Drive. Berjalan dalam Mode Lokal.', 'info');
@@ -454,62 +500,86 @@ export async function mount(container, _params) {
   };
   await refreshAttCacheUi();
 
-  $('#btn-clear-att-cache')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const res = await gdrive.clearLocalAttachmentCache();
-    if (!isMounted) return;
-    if (res?.skipped) {
-      showAlert('Hubungkan Google Drive dulu sebelum membersihkan cache lokal agar file tidak hilang.', 'warning');
-      return;
-    }
-    await refreshAttCacheUi();
-    showAlert(`Cache lampiran lokal dibersihkan (${res.deleted} file).`, 'success');
-  }, 'Gagal membersihkan cache lampiran'));
+  $('#btn-clear-att-cache')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const res = await gdrive.clearLocalAttachmentCache();
+        if (!isMounted) return;
+        if (res?.skipped) {
+          showAlert('Hubungkan Google Drive dulu sebelum membersihkan cache lokal agar file tidak hilang.', 'warning');
+          return;
+        }
+        await refreshAttCacheUi();
+        showAlert(`Cache lampiran lokal dibersihkan (${res.deleted} file).`, 'success');
+      },
+      'Gagal membersihkan cache lampiran'
+    )
+  );
 
   $('#btn-import-attachments')?.addEventListener('click', () => {
     $('#db-bulk-attachments')?.click();
   });
 
-  $('#db-bulk-attachments')?.addEventListener('change', (e) => runAction($('#btn-import-attachments'), async () => {
-    const files = [...(e.target.files || [])];
-    e.target.value = '';
-    if (!files.length) return;
-    const localInfo = await getConnectedLocalFile();
-    const toDrive = gdrive.isSignedIn();
-    const toFolder = Boolean(localInfo?.isFolder);
-    const btn = $('#btn-import-attachments');
-    let saved = 0;
-    for (let i = 0; i < files.length; i++) {
-      if (!isMounted) return;
-      if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin me-1"></i>Mengimpor ${i + 1}/${files.length}...`;
-      await saveAttachment(files[i].name, files[i]);
-      if (toFolder) await saveAttachmentToLocalDir(files[i].name, files[i]);
-      if (toDrive) await gdrive.importAttachmentToDrive(files[i]);
-      saved += 1;
-    }
-    if (!isMounted) return;
-    await refreshAttCacheUi();
-    const targetLabel = [
-      'browser',
-      toFolder ? 'folder lokal' : null,
-      toDrive ? 'Google Drive' : null
-    ].filter(Boolean).join(', ');
-    showAlert(`${saved} lampiran berhasil diimpor ke ${targetLabel}.`, 'success');
-  }, 'Gagal mengimpor lampiran'));
+  $('#db-bulk-attachments')?.addEventListener('change', (e) =>
+    runAction(
+      $('#btn-import-attachments'),
+      async () => {
+        const files = [...(e.target.files || [])];
+        e.target.value = '';
+        if (!files.length) return;
+        const localInfo = await getConnectedLocalFile();
+        const toDrive = gdrive.isSignedIn();
+        const toFolder = Boolean(localInfo?.isFolder);
+        const btn = $('#btn-import-attachments');
+        let saved = 0;
+        for (let i = 0; i < files.length; i++) {
+          if (!isMounted) return;
+          if (btn)
+            btn.innerHTML = /*html*/ `<i class="fas fa-spinner fa-spin me-1"></i>Mengimpor ${i + 1}/${files.length}...`;
+          await saveAttachment(files[i].name, files[i]);
+          if (toFolder) await saveAttachmentToLocalDir(files[i].name, files[i]);
+          if (toDrive) await gdrive.importAttachmentToDrive(files[i]);
+          saved += 1;
+        }
+        if (!isMounted) return;
+        await refreshAttCacheUi();
+        const targetLabel = ['browser', toFolder ? 'folder lokal' : null, toDrive ? 'Google Drive' : null]
+          .filter(Boolean)
+          .join(', ');
+        showAlert(`${saved} lampiran berhasil diimpor ke ${targetLabel}.`, 'success');
+      },
+      'Gagal mengimpor lampiran'
+    )
+  );
 
-  $('#btn-drive-compact')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const res = await gdrive.compactSnapshot();
-    if (!isMounted) return;
-    if (res?.status === 'compacted') showAlert(`Snapshot dipadatkan (${res.deletedDeltas || 0} delta dihapus).`, 'success');
-    else if (res?.status === 'saved') showAlert('Database disimpan sebagai snapshot awal.', 'success');
-    else if (res?.status === 'offline') showAlert('Tidak dapat memadatkan snapshot saat offline.', 'warning');
-    else showAlert('Snapshot sudah terbaru.', 'info');
-  }, 'Gagal memadatkan snapshot'));
-  $('#btn-download-sqlite')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const bytes = await db.exportDb();
-    if (!isMounted) return;
-    downloadBlob(new Blob([bytes], { type: 'application/x-sqlite3' }), `aruslog_backup_${formatStamp()}.sqlite`);
-    showAlert('Backup SQLite berhasil diunduh.', 'success');
-  }, 'Gagal mengunduh SQLite'));
+  $('#btn-drive-compact')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const res = await gdrive.compactSnapshot();
+        if (!isMounted) return;
+        if (res?.status === 'compacted')
+          showAlert(`Snapshot dipadatkan (${res.deletedDeltas || 0} delta dihapus).`, 'success');
+        else if (res?.status === 'saved') showAlert('Database disimpan sebagai snapshot awal.', 'success');
+        else if (res?.status === 'offline') showAlert('Tidak dapat memadatkan snapshot saat offline.', 'warning');
+        else showAlert('Snapshot sudah terbaru.', 'info');
+      },
+      'Gagal memadatkan snapshot'
+    )
+  );
+  $('#btn-download-sqlite')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const bytes = await db.exportDb();
+        if (!isMounted) return;
+        downloadBlob(new Blob([bytes], { type: 'application/x-sqlite3' }), `aruslog_backup_${formatStamp()}.sqlite`);
+        showAlert('Backup SQLite berhasil diunduh.', 'success');
+      },
+      'Gagal mengunduh SQLite'
+    )
+  );
   $('#db-sqlite-restore-file')?.addEventListener('change', handleRestoreSqlite);
   const refreshLocalFileUi = async () => {
     const nameEl = $('#db-local-file-name');
@@ -518,9 +588,7 @@ export async function mount(container, _params) {
     if (!nameEl) return;
     const info = await getConnectedLocalFile();
     if (!isMounted) return;
-    nameEl.textContent = info?.name
-      ? `${info.kind === 'directory' ? 'Folder' : 'File'}: ${info.name}`
-      : 'Tidak ada';
+    nameEl.textContent = info?.name ? `${info.kind === 'directory' ? 'Folder' : 'File'}: ${info.name}` : 'Tidak ada';
     if (primaryLabelEl) {
       primaryLabelEl.textContent = info?.name ? 'Ganti Lokasi Lokal' : 'Hubungkan Lokal';
     }
@@ -529,43 +597,47 @@ export async function mount(container, _params) {
 
   $('#btn-connect-local')?.addEventListener('click', (e) => {
     const btnEl = e.currentTarget;
-    runAction(btnEl, async () => {
-      let mode = 'file';
-      if (isDirectoryPickerSupported() && window.Swal?.fire) {
-        const choice = await window.Swal.fire({
-          title: 'Penyimpanan Lokal',
-          html: '<div class="text-start small"><strong>Folder Lokal (Disarankan):</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
-          icon: 'question',
-          showDenyButton: true,
-          showCancelButton: true,
-          confirmButtonText: 'Pilih Folder',
-          denyButtonText: 'Pilih File .sqlite',
-          cancelButtonText: 'Batal',
-          confirmButtonColor: '#04a5e5',
-          denyButtonColor: '#6c757d'
-        });
-        if (choice.isConfirmed) mode = 'folder';
-        else if (choice.isDenied) mode = 'file';
-        else return;
-      }
+    runAction(
+      btnEl,
+      async () => {
+        let mode = 'file';
+        if (isDirectoryPickerSupported() && window.Swal?.fire) {
+          const choice = await window.Swal.fire({
+            title: 'Penyimpanan Lokal',
+            html: '<div class="text-start small"><strong>Folder Lokal (Disarankan):</strong> Simpan <code>aruslog.sqlite</code> + lampiran dalam satu folder.<br><br><strong>File .sqlite:</strong> Hubungkan satu file database saja (lampiran tetap di browser).</div>',
+            icon: 'question',
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: 'Pilih Folder',
+            denyButtonText: 'Pilih File .sqlite',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#04a5e5',
+            denyButtonColor: '#6c757d'
+          });
+          if (choice.isConfirmed) mode = 'folder';
+          else if (choice.isDenied) mode = 'file';
+          else return;
+        }
 
-      const isFolder = mode === 'folder';
-      const decision = await guardLocalImportWhileSignedIn(isFolder ? 'folder lokal' : 'file SQLite lokal');
-      if (decision === 'cancel' || !isMounted) return;
-      const res = isFolder ? await connectLocalDirectory() : await connectLocalSqliteFile();
-      if (!isMounted) return;
-      if (decision === 'overwrite_drive') {
-        await gdrive.saveToDrive({ force: true });
-      }
-      await refreshLocalFileUi();
-      window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
-      showAlert(
-        isFolder
-          ? `Terhubung ke folder ${res.name} (SQLite & lampiran tersimpan bersama).`
-          : `Terhubung langsung ke ${res.name} (auto-save aktif).`,
-        'success'
-      );
-    }, 'Gagal menghubungkan penyimpanan lokal');
+        const isFolder = mode === 'folder';
+        const decision = await guardLocalImportWhileSignedIn(isFolder ? 'folder lokal' : 'file SQLite lokal');
+        if (decision === 'cancel' || !isMounted) return;
+        const res = isFolder ? await connectLocalDirectory() : await connectLocalSqliteFile();
+        if (!isMounted) return;
+        if (decision === 'overwrite_drive') {
+          await gdrive.saveToDrive({ force: true });
+        }
+        await refreshLocalFileUi();
+        window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
+        showAlert(
+          isFolder
+            ? `Terhubung ke folder ${res.name} (SQLite & lampiran tersimpan bersama).`
+            : `Terhubung langsung ke ${res.name} (auto-save aktif).`,
+          'success'
+        );
+      },
+      'Gagal menghubungkan penyimpanan lokal'
+    );
   });
   $('#btn-disconnect-local-sqlite')?.addEventListener('click', async () => {
     await disconnectLocalFile();
@@ -573,44 +645,57 @@ export async function mount(container, _params) {
     showAlert('Koneksi penyimpanan lokal diputuskan.', 'info');
   });
   await refreshLocalFileUi();
-  $('#btn-reinitialize-sql')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const ok = await confirmDialog({
-      title: 'Reinitialize Database?',
-      text: 'Semua riwayat transaksi akan diringkas menjadi Saldo Awal per rekening. Tindakan ini tidak dapat dibatalkan!',
-      confirmButtonText: 'Ya, Reinitialize', confirmButtonColor: '#d20f39'
-    });
-    if (!ok || !isMounted) return;
-    await transaksiModel.reinitialize();
-    if (!isMounted) return;
-    window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
-    showAlert('Database berhasil di-reinitialize dengan Saldo Awal terbaru.', 'success');
-  }, 'Gagal melakukan reinitialize'));
-  $('#btn-reset-onboarding')?.addEventListener('click', (e) => runAction(e.currentTarget, async () => {
-    const ok = await confirmDialog({
-      title: 'Clear App & Reset Penyimpanan?',
-      text: 'Semua data lokal di browser (database, koneksi file lokal, dan pengaturan sesi) akan dihapus untuk memulai ulang. Data di Google Drive & file lokal asli Anda tidak ikut terhapus.',
-      icon: 'warning',
-      confirmButtonText: 'Ya, Clear App'
-    });
-    if (!ok || !isMounted) return;
-    await disconnectLocalFile().catch(() => { });
-    if (gdrive.isSignedIn()) {
-      gdrive.signOut();
-    }
-    await db.transaction([
-      { sql: 'DELETE FROM TRANSAKSI' },
-      { sql: 'DELETE FROM REKENING' },
-      { sql: 'DELETE FROM WISHLIST' },
-      { sql: 'DELETE FROM PENGATURAN' }
-    ]);
-    localStorage.removeItem('aruslog_storage_mode');
-    localStorage.removeItem('aruslog_onboarded');
-    sessionStorage.clear();
-    sessionStorage.setItem('aruslog_force_onboarding', '1');
-    sessionStorage.setItem('aruslog_animate_onboarding', '1');
-    showAlert('Data aplikasi di browser berhasil dibersihkan. Silakan pilih penyimpanan.', 'success');
-    window.location.hash = '#/onboarding';
-  }, 'Gagal membersihkan data aplikasi'));
+  $('#btn-reinitialize-sql')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const ok = await confirmDialog({
+          title: 'Reinitialize Database?',
+          text: 'Semua riwayat transaksi akan diringkas menjadi Saldo Awal per rekening. Tindakan ini tidak dapat dibatalkan!',
+          confirmButtonText: 'Ya, Reinitialize',
+          confirmButtonColor: '#d20f39'
+        });
+        if (!ok || !isMounted) return;
+        await transaksiModel.reinitialize();
+        if (!isMounted) return;
+        window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
+        showAlert('Database berhasil di-reinitialize dengan Saldo Awal terbaru.', 'success');
+      },
+      'Gagal melakukan reinitialize'
+    )
+  );
+  $('#btn-reset-onboarding')?.addEventListener('click', (e) =>
+    runAction(
+      e.currentTarget,
+      async () => {
+        const ok = await confirmDialog({
+          title: 'Clear App & Reset Penyimpanan?',
+          text: 'Semua data lokal di browser (database, koneksi file lokal, dan pengaturan sesi) akan dihapus untuk memulai ulang. Data di Google Drive & file lokal asli Anda tidak ikut terhapus.',
+          icon: 'warning',
+          confirmButtonText: 'Ya, Clear App'
+        });
+        if (!ok || !isMounted) return;
+        await disconnectLocalFile().catch(() => {});
+        if (gdrive.isSignedIn()) {
+          gdrive.signOut();
+        }
+        await db.transaction([
+          { sql: 'DELETE FROM TRANSAKSI' },
+          { sql: 'DELETE FROM REKENING' },
+          { sql: 'DELETE FROM WISHLIST' },
+          { sql: 'DELETE FROM PENGATURAN' }
+        ]);
+        localStorage.removeItem('aruslog_storage_mode');
+        localStorage.removeItem('aruslog_onboarded');
+        sessionStorage.clear();
+        sessionStorage.setItem('aruslog_force_onboarding', '1');
+        sessionStorage.setItem('aruslog_animate_onboarding', '1');
+        showAlert('Data aplikasi di browser berhasil dibersihkan. Silakan pilih penyimpanan.', 'success');
+        window.location.hash = '#/onboarding';
+      },
+      'Gagal membersihkan data aplikasi'
+    )
+  );
 
   dbUpdatedHandler = () => refreshSyncStatus();
   window.addEventListener('aruslog:db-updated', dbUpdatedHandler);
@@ -619,6 +704,12 @@ export async function mount(container, _params) {
 
 export function unmount() {
   isMounted = false;
-  if (dbUpdatedHandler) { window.removeEventListener('aruslog:db-updated', dbUpdatedHandler); dbUpdatedHandler = null; }
-  if (rootContainer) { rootContainer.innerHTML = ''; rootContainer = null; }
+  if (dbUpdatedHandler) {
+    window.removeEventListener('aruslog:db-updated', dbUpdatedHandler);
+    dbUpdatedHandler = null;
+  }
+  if (rootContainer) {
+    rootContainer.innerHTML = '';
+    rootContainer = null;
+  }
 }

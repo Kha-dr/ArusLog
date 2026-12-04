@@ -94,10 +94,7 @@ export async function getById(id) {
   const raw = String(id).trim();
   const padded = /^\d+$/.test(raw) ? raw.padStart(4, '0') : raw;
 
-  const row = await db.queryOne(
-    `SELECT * FROM ${TABLE} WHERE printf('%04d', id) = ?`,
-    [padded]
-  );
+  const row = await db.queryOne(`SELECT * FROM ${TABLE} WHERE printf('%04d', id) = ?`, [padded]);
 
   if (!row) return null;
   return {
@@ -385,11 +382,7 @@ export async function insertBatch(items, autoRelate = false) {
       }
       relasiRefIndex = refIdx;
       item.relasi_transaksi = null;
-    } else if (
-      autoRelate &&
-      i > 0 &&
-      (rawRel === undefined || rawRel === null || rawRel === '')
-    ) {
+    } else if (autoRelate && i > 0 && (rawRel === undefined || rawRel === null || rawRel === '')) {
       relasiRefIndex = 0;
       item.relasi_transaksi = null;
     }
@@ -433,10 +426,7 @@ export async function updateTransaksi(id, partialData = {}) {
   }
 
   bind.push(id);
-  const res = await db.run(
-    `UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`,
-    bind
-  );
+  const res = await db.run(`UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`, bind);
   return { changes: res.changes };
 }
 
@@ -490,16 +480,7 @@ export async function rekeningCashFlowGraph(startDate, endDate, idRekening) {
         WHEN rekening_sumber = ? THEN 'Pengeluaran'
         WHEN rekening_masuk = ? THEN 'Pemasukan'
       END`,
-    [
-      idRekening,
-      idRekening,
-      startDate,
-      endDate,
-      idRekening,
-      idRekening,
-      idRekening,
-      idRekening
-    ]
+    [idRekening, idRekening, startDate, endDate, idRekening, idRekening, idRekening, idRekening]
   );
 }
 

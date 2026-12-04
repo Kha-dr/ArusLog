@@ -7,16 +7,40 @@ const VOICE_KEYWORDS = {
   pemasukan: ['pemasukan', 'gaji', 'terima', 'dapat', 'bunga', 'masuk', 'refund', 'kembalian'],
   pindahBuku: ['pindah buku', 'transfer', 'kirim', 'pindah', 'mutasi'],
   numbers: [
-    'nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan',
-    'sepuluh', 'sebelas', 'seratus', 'seribu', 'puluh', 'belas', 'ratus', 'ribu', 'juta',
-    'miliar', 'milyar', 'rupiah', 'sebesar', 'nominal', 'harga', 'jumlah', 'senilai'
+    'nol',
+    'satu',
+    'dua',
+    'tiga',
+    'empat',
+    'lima',
+    'enam',
+    'tujuh',
+    'delapan',
+    'sembilan',
+    'sepuluh',
+    'sebelas',
+    'seratus',
+    'seribu',
+    'puluh',
+    'belas',
+    'ratus',
+    'ribu',
+    'juta',
+    'miliar',
+    'milyar',
+    'rupiah',
+    'sebesar',
+    'nominal',
+    'harga',
+    'jumlah',
+    'senilai'
   ],
   preps: ['dari', 'ke', 'di', 'pakai', 'untuk', 'dengan', 'menggunakan', 'masuk']
 };
 
 const VOICE_STYLE_ID = 'aruslog-voice-styles';
 
-const VOICE_STYLES = `
+const VOICE_STYLES = /*css*/ `
   #voice-fab {
     position: fixed;
     bottom: 24px;
@@ -405,7 +429,9 @@ export function parseVoiceInput(rawText, accounts) {
     stopWordsRegex = descriptionStopWordsRegex;
   }
 
-  let text = String(rawText || '').toLowerCase().trim();
+  let text = String(rawText || '')
+    .toLowerCase()
+    .trim();
 
   // Pre-clean "rp" or "rp." that speech-to-text might glue to numbers
   text = text.replace(/\brp\s*\.?/gi, ' ');
@@ -492,11 +518,9 @@ export function parseVoiceInput(rawText, accounts) {
     const rutinMatch = text.match(/\brutin\s+([a-z0-9]+\s+[a-z0-9]+|[a-z0-9]+)\b/i);
     if (rutinMatch) {
       const candidate = rutinMatch[1].trim();
-      const isStopWord = [
-        ...VOICE_KEYWORDS.pengeluaran,
-        ...VOICE_KEYWORDS.pemasukan,
-        ...VOICE_KEYWORDS.preps
-      ].some((w) => candidate.includes(w));
+      const isStopWord = [...VOICE_KEYWORDS.pengeluaran, ...VOICE_KEYWORDS.pemasukan, ...VOICE_KEYWORDS.preps].some(
+        (w) => candidate.includes(w)
+      );
 
       if (!isStopWord) {
         kelompok = candidate;
@@ -595,7 +619,7 @@ function injectVoiceDOM() {
     const overlay = document.createElement('div');
     overlay.id = 'voice-overlay';
     overlay.className = 'voice-overlay hide';
-    overlay.innerHTML = `
+    overlay.innerHTML = /*html*/ `
       <div class="voice-card">
         <div class="voice-header">
           <h5 class="mb-0" id="voice-title">Mendengarkan...</h5>
@@ -703,7 +727,7 @@ export function initVoice() {
         : 'color: var(--black-color); font-weight: 600; font-size: 0.92rem;';
       const safeVal = isTrustedHtml ? val : escapeHtml(val);
 
-      return `
+      return /*html*/ `
         <div class="voice-row d-flex justify-content-between align-items-center p-2 px-3" style="border-radius: 0.95rem; background: color-mix(in srgb, var(--primary-color) 7%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 14%, transparent);">
           <div class="text-muted small d-flex align-items-center gap-2" style="font-size: 0.84rem;">
             <i class="fas ${icon} fa-fw text-${iconColor}"></i> ${escapeHtml(label)}
@@ -719,11 +743,12 @@ export function initVoice() {
       if (rek && rek.nama) {
         return formatRow(icon, 'secondary', label, rek.nama.toUpperCase());
       }
-      const warningHtml = '<span class="text-danger fst-italic" style="font-size: 0.85rem;"><i class="fas fa-exclamation-triangle"></i> Belum disebutkan</span>';
+      const warningHtml =
+        '<span class="text-danger fst-italic" style="font-size: 0.85rem;"><i class="fas fa-exclamation-triangle"></i> Belum disebutkan</span>';
       return formatRow(icon, 'danger', label, warningHtml, { isTrustedHtml: true });
     };
 
-    let html = `
+    let html = /*html*/ `
       <div class="d-flex align-items-center mb-3 pb-2" style="border-bottom: 1px solid var(--bs-border-color);">
         <i class="fas fa-bolt text-warning me-2 fs-5"></i>
         <h6 class="mb-0 fw-bold" style="color: var(--black-color);">Hasil Deteksi</h6>
@@ -731,16 +756,14 @@ export function initVoice() {
       <div class="d-flex flex-column gap-2">
     `;
 
-    const typeColor = parsed.jenis === JENIS_TRANSAKSI[1]
-      ? 'success'
-      : parsed.jenis === JENIS_TRANSAKSI[2]
-        ? 'warning'
-        : 'danger';
-    const typeIcon = parsed.jenis === JENIS_TRANSAKSI[1]
-      ? 'fa-arrow-circle-down'
-      : parsed.jenis === JENIS_TRANSAKSI[2]
-        ? 'fa-exchange-alt'
-        : 'fa-arrow-circle-up';
+    const typeColor =
+      parsed.jenis === JENIS_TRANSAKSI[1] ? 'success' : parsed.jenis === JENIS_TRANSAKSI[2] ? 'warning' : 'danger';
+    const typeIcon =
+      parsed.jenis === JENIS_TRANSAKSI[1]
+        ? 'fa-arrow-circle-down'
+        : parsed.jenis === JENIS_TRANSAKSI[2]
+          ? 'fa-exchange-alt'
+          : 'fa-arrow-circle-up';
 
     html += formatRow(typeIcon, typeColor, 'Tipe', parsed.jenis);
     html += formatRow('fa-tag', 'info', 'Barang', parsed.barang);
@@ -792,7 +815,7 @@ export function initVoice() {
       placement: 'left',
       html: true,
       title: 'Format Input Suara',
-      content: `
+      content: /*html*/ `
         <div style="font-size: 0.85rem; line-height: 1.4; max-width: 250px;">
           Coba ucapkan:<br>
           &bull; <strong>Pengeluaran:</strong> <em>"beli kopi lima belas ribu pakai gopay"</em><br>
@@ -821,7 +844,7 @@ export function initVoice() {
     } else if (event.error === 'no-speech') {
       voiceTranscript.textContent = 'Tidak terdengar suara.';
     } else {
-      voiceTranscript.textContent = `Kesalahan: ${event.error}`;
+      voiceTranscript.textContent = /*css*/ `Kesalahan: ${event.error}`;
     }
     setTimeout(() => {
       if (!lastParsedData && !recognizing) {

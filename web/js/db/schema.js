@@ -184,9 +184,7 @@ export function initSchemaStatements(db) {
   const previousVersion = getUserVersion(db);
 
   if (previousVersion > LATEST_SCHEMA_VERSION) {
-    console.warn(
-      `Database schema version (${previousVersion}) is newer than supported (${LATEST_SCHEMA_VERSION}).`
-    );
+    console.warn(`Database schema version (${previousVersion}) is newer than supported (${LATEST_SCHEMA_VERSION}).`);
     return {
       previousVersion,
       currentVersion: previousVersion,

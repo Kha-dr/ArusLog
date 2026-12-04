@@ -2,21 +2,9 @@ import { db } from '../db/client.js';
 
 const TABLE = 'WISHLIST';
 
-const ALLOWED_INSERT_COLUMNS = [
-  'nama',
-  'harga_estimasi',
-  'link',
-  'catatan',
-  'created_at',
-  'updated_at'
-];
+const ALLOWED_INSERT_COLUMNS = ['nama', 'harga_estimasi', 'link', 'catatan', 'created_at', 'updated_at'];
 
-const ALLOWED_UPDATE_COLUMNS = [
-  'nama',
-  'harga_estimasi',
-  'link',
-  'catatan'
-];
+const ALLOWED_UPDATE_COLUMNS = ['nama', 'harga_estimasi', 'link', 'catatan'];
 
 function formatLocalDateTime(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -48,10 +36,7 @@ export async function insertWishlist(data) {
     throw new Error('No valid columns provided for WISHLIST insert.');
   }
 
-  const res = await db.run(
-    `INSERT INTO ${TABLE} (${cols.join(', ')}) VALUES (${placeholders.join(', ')})`,
-    bind
-  );
+  const res = await db.run(`INSERT INTO ${TABLE} (${cols.join(', ')}) VALUES (${placeholders.join(', ')})`, bind);
   return {
     id: res.lastInsertRowid,
     changes: res.changes
@@ -77,10 +62,7 @@ export async function updateWishlist(id, data = {}) {
   bind.push(formatLocalDateTime());
   bind.push(id);
 
-  const res = await db.run(
-    `UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`,
-    bind
-  );
+  const res = await db.run(`UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`, bind);
   return { changes: res.changes };
 }
 

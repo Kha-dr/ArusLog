@@ -69,10 +69,7 @@ async function writeStoredHandle(handle, key = HANDLE_KEY) {
 
 export async function getConnectedLocalFile() {
   try {
-    const [handle, dirHandle] = await Promise.all([
-      readStoredHandle(HANDLE_KEY),
-      readStoredHandle(DIR_HANDLE_KEY)
-    ]);
+    const [handle, dirHandle] = await Promise.all([readStoredHandle(HANDLE_KEY), readStoredHandle(DIR_HANDLE_KEY)]);
     if (!handle) return null;
     const fileName = handle.name || 'local.sqlite';
     const displayName = dirHandle?.name ? `${dirHandle.name}/${fileName}` : fileName;
@@ -98,10 +95,7 @@ export async function disconnectLocalFile() {
   } catch (err) {
     console.warn('Failed to copy local folder attachments to OPFS before disconnect:', err);
   }
-  await Promise.all([
-    writeStoredHandle(null, HANDLE_KEY),
-    writeStoredHandle(null, DIR_HANDLE_KEY)
-  ]);
+  await Promise.all([writeStoredHandle(null, HANDLE_KEY), writeStoredHandle(null, DIR_HANDLE_KEY)]);
 }
 
 export async function connectLocalSqliteFile() {

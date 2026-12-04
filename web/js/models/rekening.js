@@ -175,10 +175,7 @@ export async function insertRekening(data) {
     throw new Error('No valid columns provided for REKENING insert.');
   }
 
-  const res = await db.run(
-    `INSERT INTO ${TABLE} (${cols.join(', ')}) VALUES (${placeholders.join(', ')})`,
-    bind
-  );
+  const res = await db.run(`INSERT INTO ${TABLE} (${cols.join(', ')}) VALUES (${placeholders.join(', ')})`, bind);
   return {
     id: res.lastInsertRowid,
     changes: res.changes
@@ -201,10 +198,7 @@ export async function updateRekening(id, data = {}) {
   }
 
   bind.push(id);
-  const res = await db.run(
-    `UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`,
-    bind
-  );
+  const res = await db.run(`UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`, bind);
   return { changes: res.changes };
 }
 
@@ -313,16 +307,7 @@ export async function rekeningAllCashFlowGraph(startDate, endDate, idRekening = 
     FROM saldo_berjalan
     WHERE tanggal BETWEEN ? AND ?
     ORDER BY tanggal`,
-    [
-      idRekening,
-      idRekening,
-      endDate,
-      idRekening,
-      idRekening,
-      idRekening,
-      startDate,
-      endDate
-    ]
+    [idRekening, idRekening, endDate, idRekening, idRekening, idRekening, startDate, endDate]
   );
 }
 

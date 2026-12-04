@@ -38,7 +38,8 @@ const PRECACHE_URLS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION)
+    caches
+      .open(CACHE_VERSION)
       .then((cache) => cache.addAll(PRECACHE_URLS))
       .catch((error) => {
         console.error('Failed to precache:', error);
@@ -136,13 +137,13 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(CACHE_VERSION);
         try {
           const preloadResponse = await event.preloadResponse;
-          const networkResponse = preloadResponse || await fetch(request);
+          const networkResponse = preloadResponse || (await fetch(request));
           if (networkResponse && networkResponse.ok) {
             cache.put('./index.html', networkResponse.clone());
           }
           return networkResponse;
         } catch (error) {
-          const cachedIndex = await cache.match('./index.html') || await cache.match('./');
+          const cachedIndex = (await cache.match('./index.html')) || (await cache.match('./'));
           return cachedIndex || Response.error();
         }
       })()

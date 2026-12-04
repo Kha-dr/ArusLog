@@ -7,10 +7,7 @@ const IDB_STORE = 'db';
 const IDB_KEY = 'aruslog.sqlite';
 
 // "SQLite format 3\0"
-const SQLITE_HEADER = [
-  0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66,
-  0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00
-];
+const SQLITE_HEADER = [0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00];
 
 let sqlite3 = null;
 let poolUtil = null;
@@ -110,9 +107,10 @@ function ensureDbInfoRow() {
   const cnt = rows.length > 0 ? Number(rows[0].cnt) : 0;
   if (cnt === 0) {
     const versionDate = new Date().toISOString();
-    const fingerprint = typeof crypto?.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const fingerprint =
+      typeof crypto?.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     db.exec({
       sql: 'INSERT INTO DB_INFO (version_date, fingerprint) VALUES (?, ?)',
       bind: [versionDate, fingerprint]
@@ -123,11 +121,7 @@ function ensureDbInfoRow() {
 }
 
 function validateSqliteBytes(input) {
-  const bytes = input instanceof Uint8Array
-    ? input
-    : input instanceof ArrayBuffer
-      ? new Uint8Array(input)
-      : null;
+  const bytes = input instanceof Uint8Array ? input : input instanceof ArrayBuffer ? new Uint8Array(input) : null;
 
   if (!bytes || bytes.byteLength < 100) {
     throw new Error('Invalid SQLite file: payload is empty or too small.');

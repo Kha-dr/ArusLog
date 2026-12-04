@@ -222,7 +222,9 @@ function randomHex4() {
     crypto.getRandomValues(arr);
     return arr[0].toString(16).padStart(4, '0');
   }
-  return Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return Math.floor(Math.random() * 0x10000)
+    .toString(16)
+    .padStart(4, '0');
 }
 
 function extractDeltaIdFromName(name) {
@@ -245,9 +247,7 @@ function isValidDeltaPayload(delta) {
   if (!delta || !Array.isArray(delta.ops)) {
     return false;
   }
-  return delta.ops.every(
-    (op) => op && typeof op.sql === 'string' && Array.isArray(op.bind)
-  );
+  return delta.ops.every((op) => op && typeof op.sql === 'string' && Array.isArray(op.bind));
 }
 
 function isOnline() {
@@ -266,9 +266,7 @@ function buildMultipartBody({ fileId = null, name, mimeType, blobOrBytes }) {
       ? crypto.randomUUID()
       : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const boundary = `aruslog_${randomSuffix}`;
-  const metadata = fileId
-    ? { name, mimeType }
-    : { name, mimeType, parents: ['appDataFolder'] };
+  const metadata = fileId ? { name, mimeType } : { name, mimeType, parents: ['appDataFolder'] };
 
   const headerPart =
     `--${boundary}\r\n` +
@@ -278,10 +276,7 @@ function buildMultipartBody({ fileId = null, name, mimeType, blobOrBytes }) {
     `Content-Type: ${mimeType}\r\n\r\n`;
   const footerPart = `\r\n--${boundary}--`;
 
-  const payload =
-    blobOrBytes instanceof Blob
-      ? blobOrBytes
-      : new Blob([blobOrBytes], { type: mimeType });
+  const payload = blobOrBytes instanceof Blob ? blobOrBytes : new Blob([blobOrBytes], { type: mimeType });
 
   const body = new Blob([headerPart, payload, footerPart], {
     type: `multipart/related; boundary=${boundary}`
@@ -456,9 +451,7 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
         callback: async (response) => {
           if (!response || response.error || !response.code) {
             const message =
-              response?.error_description ||
-              response?.error ||
-              'Gagal mendapatkan kode otorisasi Google Drive.';
+              response?.error_description || response?.error || 'Gagal mendapatkan kode otorisasi Google Drive.';
             reject(new Error(message));
             return;
           }
@@ -512,9 +505,7 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
       callback: async (response) => {
         if (!response || response.error || !response.access_token) {
           const message =
-            response?.error_description ||
-            response?.error ||
-            'Gagal mendapatkan token akses Google Drive.';
+            response?.error_description || response?.error || 'Gagal mendapatkan token akses Google Drive.';
           reject(new Error(message));
           return;
         }
@@ -638,12 +629,7 @@ export async function listDeltaFiles() {
  * @param {{ fileId?: string | null, name: string, mimeType?: string, blobOrBytes: Blob | Uint8Array | ArrayBuffer }} options
  * @returns {Promise<{ id: string, modifiedTime: string, md5Checksum?: string }>}
  */
-export async function uploadMultipart({
-  fileId = null,
-  name,
-  mimeType = 'application/octet-stream',
-  blobOrBytes
-}) {
+export async function uploadMultipart({ fileId = null, name, mimeType = 'application/octet-stream', blobOrBytes }) {
   const { boundary, body } = buildMultipartBody({
     fileId,
     name,
@@ -651,9 +637,7 @@ export async function uploadMultipart({
     blobOrBytes
   });
 
-  const baseUrl = fileId
-    ? `${DRIVE_UPLOAD_API}/${encodeURIComponent(fileId)}`
-    : DRIVE_UPLOAD_API;
+  const baseUrl = fileId ? `${DRIVE_UPLOAD_API}/${encodeURIComponent(fileId)}` : DRIVE_UPLOAD_API;
   const method = fileId ? 'PATCH' : 'POST';
   const url = `${baseUrl}?uploadType=multipart&fields=id,modifiedTime,md5Checksum`;
 
@@ -724,10 +708,7 @@ export async function pullIfNewer({ force = false } = {}) {
     return { status: 'offline' };
   }
 
-  const [remoteSnapshot, deltaFiles] = await Promise.all([
-    findFile(DRIVE_DB_FILENAME),
-    listDeltaFiles()
-  ]);
+  const [remoteSnapshot, deltaFiles] = await Promise.all([findFile(DRIVE_DB_FILENAME), listDeltaFiles()]);
 
   if (!remoteSnapshot && deltaFiles.length === 0) {
     return saveToDrive({ force: true });
@@ -908,9 +889,7 @@ export function compactSnapshot() {
       blobOrBytes: bytes
     });
 
-    await Promise.all(
-      deltasToDelete.map((file) => deleteDriveFile(file.id).catch(() => {}))
-    );
+    await Promise.all(deltasToDelete.map((file) => deleteDriveFile(file.id).catch(() => {})));
 
     setStorageItem(STORAGE_KEY_FILE_ID, uploaded.id);
     setSnapshotTime(uploaded.modifiedTime);
@@ -1204,7 +1183,9 @@ export async function decompressIfGzipped(blob, filename) {
 
     const decompressedStream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
     const decompressedBuffer = await new Response(decompressedStream).arrayBuffer();
-    const baseName = String(filename || '').replace(/\.gz$/i, '').toLowerCase();
+    const baseName = String(filename || '')
+      .replace(/\.gz$/i, '')
+      .toLowerCase();
     const type = baseName.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
     return new Blob([decompressedBuffer], { type });
   } catch {
@@ -1249,7 +1230,7 @@ export async function uploadAttachment(filename, blob) {
     const driveName = `att_${savedName}`;
     const uploadMimeType = savedName.toLowerCase().endsWith('.gz')
       ? 'application/gzip'
-      : (finalBlob?.type || 'application/octet-stream');
+      : finalBlob?.type || 'application/octet-stream';
     try {
       const existing = await findFile(driveName);
       await uploadMultipart({

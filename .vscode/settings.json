@@ -1,24 +1,9 @@
 {
-  "workbench.settings.enableNaturalLanguageSearch": false,
-  "editor.tabSize": 2,
-  "files.eol": "\n",
-  "files.trimTrailingWhitespace": true,
-  "files.trimFinalNewlines": true,
-  "files.autoSave": "onFocusChange",
-  "editor.formatOnSave": true,
-  "editor.fontLigatures": true,
-  "editor.linkedEditing": true,
-  "editor.bracketPairColorization.enabled": true,
-  "editor.guides.bracketPairs": true,
-  "editor.guides.bracketPairsHorizontal": true,
-  "editor.stickyScroll.enabled": true,
-  "editor.smoothScrolling": true,
-  "editor.multiCursorModifier": "ctrlCmd",
-  "editor.defaultFormatter": "esbenp.prettier-vscode",
-  "[javascript]": {
-    "editor.defaultFormatter": "vscode.typescript-language-features"
+  "emmet.includeLanguages": {
+    "javascript": "html"
   },
-  "[html]": {
-    "editor.defaultFormatter": "vscode.html-language-features"
-  }
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "prettier.embeddedLanguageFormatting": "auto"
+  // "editor.formatOnSaveMode": "modifications"
 }

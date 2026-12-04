@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "bierner.lit-html",
+    "bierner.comment-tagged-templates",
+    "Tobermory.es6-string-html",
+    "jpoissonnier.vscode-styled-components",
+    "esbenp.prettier-vscode"
+  ]
+}

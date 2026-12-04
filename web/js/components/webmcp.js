@@ -256,15 +256,13 @@ function normalizeBatchItem(rawItem, index) {
     rekening_sumber: rawItem.rekening_sumber ?? null,
     rekening_masuk: rawItem.rekening_masuk ?? null,
     nominal: Number(rawItem.nominal),
-    nominal_asing: rawItem.nominal_asing !== undefined && rawItem.nominal_asing !== null
-      ? Number(rawItem.nominal_asing)
-      : 0,
-    kuantitas: rawItem.kuantitas !== undefined && rawItem.kuantitas !== null
-      ? Number(rawItem.kuantitas)
-      : 1,
-    penyusutan_bunga: rawItem.penyusutan_bunga !== undefined && rawItem.penyusutan_bunga !== null
-      ? Number(rawItem.penyusutan_bunga)
-      : 0,
+    nominal_asing:
+      rawItem.nominal_asing !== undefined && rawItem.nominal_asing !== null ? Number(rawItem.nominal_asing) : 0,
+    kuantitas: rawItem.kuantitas !== undefined && rawItem.kuantitas !== null ? Number(rawItem.kuantitas) : 1,
+    penyusutan_bunga:
+      rawItem.penyusutan_bunga !== undefined && rawItem.penyusutan_bunga !== null
+        ? Number(rawItem.penyusutan_bunga)
+        : 0,
     rutin: kelompok === null ? false : Boolean(rawItem.rutin),
     kelompok,
     tanggal: rawItem.tanggal ? String(rawItem.tanggal) : formatDBDate(new Date()),
@@ -367,7 +365,9 @@ const WebMCPToolCatatTransaksi = {
     try {
       const rawItems = Array.isArray(params.data)
         ? params.data
-        : (params && params.jenis_transaksi && params.barang ? [params] : []);
+        : params && params.jenis_transaksi && params.barang
+          ? [params]
+          : [];
 
       if (rawItems.length === 0) {
         return { success: false, error: 'Parameter data harus berupa array transaksi yang tidak kosong.' };
@@ -434,16 +434,16 @@ const WebMCPToolGetTransaksi = {
   },
   execute: async (params = {}) => {
     try {
-      const search = params.search !== undefined && params.search !== null && String(params.search).trim() !== ''
-        ? String(params.search).trim()
-        : null;
+      const search =
+        params.search !== undefined && params.search !== null && String(params.search).trim() !== ''
+          ? String(params.search).trim()
+          : null;
       let startDate = params.startDate || null;
       let endDate = params.endDate || null;
       const jenis_transaksi = params.jenis_transaksi || null;
       const kelompok = params.kelompok || null;
-      const rekening = params.rekening !== undefined && params.rekening !== null && params.rekening !== ''
-        ? params.rekening
-        : null;
+      const rekening =
+        params.rekening !== undefined && params.rekening !== null && params.rekening !== '' ? params.rekening : null;
       const limit = params.limit ?? 100;
 
       if (
@@ -525,9 +525,7 @@ const WebMCPToolUpdateTransaksi = {
   },
   execute: async (params = {}) => {
     try {
-      const rawItems = Array.isArray(params.data)
-        ? params.data
-        : (params && params.id !== undefined ? [params] : []);
+      const rawItems = Array.isArray(params.data) ? params.data : params && params.id !== undefined ? [params] : [];
 
       if (rawItems.length === 0) {
         return { success: false, error: 'Parameter data harus berisi minimal 1 objek dengan field id.' };
@@ -630,7 +628,8 @@ const WebMCPToolGetHarta = {
 
 const WebMCPToolListWishlist = {
   name: 'list_wishlist',
-  description: 'Mendapatkan seluruh isi Wishlist (barang yang sedang dipertimbangkan untuk dibeli, belum dicatat sebagai transaksi).',
+  description:
+    'Mendapatkan seluruh isi Wishlist (barang yang sedang dipertimbangkan untuk dibeli, belum dicatat sebagai transaksi).',
   inputSchema: { type: 'object', properties: {} },
   execute: async () => {
     try {

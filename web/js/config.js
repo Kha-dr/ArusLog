@@ -22,7 +22,8 @@ export const JENIS_TRANSAKSI = ['Pengeluaran', 'Pemasukan', 'Pindah Buku'];
 
 export const JENIS_UANG = ['Uang Hijau', 'Uang Biru', 'Uang Merah'];
 
-export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+export const GOOGLE_DRIVE_SCOPE =
+  'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
 export const DEFAULT_GOOGLE_CLIENT_ID = '';
 export const DEFAULT_AUTH_RELAY_URL = '';
