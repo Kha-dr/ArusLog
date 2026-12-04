@@ -18,6 +18,8 @@ let rootContainer = null;
 let dtTable = null;
 let cashFlowChart = null;
 let datePicker = null;
+let fpTglDibuat = null;
+let fpTglDitutup = null;
 let accountModal = null;
 let dbUpdatedHandler = null;
 
@@ -117,6 +119,13 @@ function destroyDatePicker() {
 }
 
 function destroyModal() {
+  for (const fp of [fpTglDibuat, fpTglDitutup]) {
+    if (fp) {
+      try { fp.destroy(); } catch { }
+    }
+  }
+  fpTglDibuat = null;
+  fpTglDitutup = null;
   const dialogEl = rootContainer?.querySelector('#rekening-dialog');
   if (dialogEl?.open) {
     try {
@@ -182,9 +191,9 @@ async function renderCashFlowChart(prefetched = null) {
   const [allFlowRows, perAccountRows] = prefetched
     ? [prefetched.allFlowRows, prefetched.perAccountRows]
     : await Promise.all([
-        rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
-        rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
-      ]);
+      rekeningModel.allCashFlowGraph(currentStartDate, currentEndDate),
+      rekeningModel.cashFlowGraph(currentStartDate, currentEndDate)
+    ]);
 
   if (!isMounted) return;
   destroyChart();
@@ -279,9 +288,25 @@ function openRekeningModal(account = null) {
   form.querySelector('#rek-tgl-jatuh-tempo').value = account?.tgl_jatuh_tempo ?? '';
   const isAktif = account ? Boolean(account.aktif) : true;
   form.querySelector('#rek-aktif').checked = isAktif;
-  form.querySelector('#rek-tgl-dibuat').value = account?.tgl_dibuat ?? formatDBDate(new Date());
+  const tglDibuatVal = account?.tgl_dibuat ?? formatDBDate(new Date());
+  const tglDibuatEl = form.querySelector('#rek-tgl-dibuat');
+  if (fpTglDibuat) {
+    fpTglDibuat.setDate(tglDibuatVal, false);
+  } else if (tglDibuatEl) {
+    tglDibuatEl.value = tglDibuatVal;
+  }
   const tglDitutupEl = form.querySelector('#rek-tgl-ditutup');
-  tglDitutupEl.value = account?.tgl_ditutup ?? '';
+  const tglDitutupVal = account?.tgl_ditutup ?? '';
+  if (fpTglDitutup) {
+    if (tglDitutupVal) fpTglDitutup.setDate(tglDitutupVal, false);
+    else fpTglDitutup.clear(false);
+    if (fpTglDitutup.altInput) {
+      fpTglDitutup.altInput.disabled = isAktif;
+      fpTglDitutup.altInput.required = !isAktif;
+    }
+  } else if (tglDitutupEl) {
+    tglDitutupEl.value = tglDitutupVal;
+  }
   tglDitutupEl.disabled = isAktif;
   tglDitutupEl.required = !isAktif;
   form.querySelector('#rek-keterangan').value = account?.keterangan ?? '';
@@ -459,7 +484,7 @@ function buildSkeletonHtml() {
   return `
     <div class="container py-2">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="fw-bold mb-0"><i class="fas fa-wallet me-2" style="color: var(--primary-color);"></i>Rekening</h5>
+        <h1 class="h5 fw-bold mb-0"><i class="fas fa-wallet me-2" style="color: var(--primary-color);" aria-hidden="true"></i>Rekening</h1>
         <button type="button" id="btn-add-rekening" class="btn btn-sm rounded-pill px-3 fw-semibold" style="background-color: var(--primary-color); border-color: var(--primary-color); color: var(--white-color);">
           <i class="fas fa-plus me-1"></i>Tambah Rekening
         </button>
@@ -521,13 +546,13 @@ function buildSkeletonHtml() {
             <span class="input-group-text">s/d</span>
             <input class="form-control" id="endDate" type="text" placeholder="Akhir" readonly>
           </div>
-          <h5 class="mt-2 text-center fw-bolder card-title">Cashflow</h5>
+          <h2 class="h5 mt-2 text-center fw-bolder card-title">Cashflow</h2>
           <div id="arusRekeningChart"></div>
         </div>
       </div>
     </div>
 
-    <dialog id="rekening-dialog" style="width: min(88dvw, 560px); max-width: 95vw;">
+    <dialog id="rekening-dialog" class="p-4 border border-2 border-primary" style="width: min(88dvw, 560px); max-width: 95vw;">
       <div class="dialog-header mb-2">
         <h4 class="fw-bold w-100 text-center" id="rekening-modal-title">Tambah Rekening</h4>
         <form method="dialog">
@@ -581,7 +606,7 @@ function buildSkeletonHtml() {
           </div>
           <div class="form-group">
             <label for="rek-tgl-dibuat">Tanggal Dibuat</label>
-            <input type="date" id="rek-tgl-dibuat" class="form-control date-format">
+            <input type="text" id="rek-tgl-dibuat" class="form-control date-format" readonly>
           </div>
           <div class="p-3 mb-4 border-bottom border-top border-2 border-primary form-check form-switch d-flex justify-content-between ps-0" style="font-size: .75em;font-weight: 600;">
             <label class="form-check-label text-primary w-100" for="rek-aktif">Rekening Aktif</label>
@@ -589,7 +614,7 @@ function buildSkeletonHtml() {
           </div>
           <div class="form-group">
             <label for="rek-tgl-ditutup">Tanggal Ditutup</label>
-            <input type="date" id="rek-tgl-ditutup" class="form-control date-format" disabled>
+            <input type="text" id="rek-tgl-ditutup" class="form-control date-format" placeholder="Pilih tanggal..." readonly disabled>
           </div>
           <div class="form-group">
             <label for="rek-keterangan">Keterangan</label>
@@ -809,11 +834,54 @@ export async function mount(container, _params) {
   if (form) {
     form.addEventListener('submit', handleFormSubmit);
     const aktifSwitch = form.querySelector('#rek-aktif');
+    const tglDibuat = form.querySelector('#rek-tgl-dibuat');
     const tglDitutup = form.querySelector('#rek-tgl-ditutup');
+    if (window.flatpickr && dialogEl) {
+      const createDialogDatePicker = (inputEl, placeholder) => {
+        if (!inputEl) return null;
+        const fp = window.flatpickr(inputEl, {
+          disableMobile: true,
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd M Y',
+          altInputClass: 'form-control input-text-lg date-format',
+          appendTo: dialogEl,
+          onOpen(_dates, _str, instance) {
+            const target = instance.altInput || instance.input;
+            const cal = instance.calendarContainer;
+            if (!target || !cal) return;
+            requestAnimationFrame(() => {
+              const rect = target.getBoundingClientRect();
+              const calRect = cal.getBoundingClientRect();
+              const calH = calRect.height || cal.offsetHeight || 320;
+              const calW = calRect.width || cal.offsetWidth || 320;
+              const top = rect.bottom + 6 + calH > window.innerHeight
+                ? Math.max(8, rect.top - calH - 6)
+                : rect.bottom + 6;
+              const left = Math.max(8, Math.min(window.innerWidth - calW - 8, rect.left + (rect.width - calW) / 2));
+              cal.style.position = 'fixed';
+              cal.style.top = `${top}px`;
+              cal.style.left = `${left}px`;
+              cal.style.right = 'auto';
+            });
+          }
+        });
+        if (placeholder && fp.altInput) {
+          fp.altInput.placeholder = placeholder;
+        }
+        return fp;
+      };
+      fpTglDibuat = createDialogDatePicker(tglDibuat);
+      fpTglDitutup = createDialogDatePicker(tglDitutup, 'Pilih tanggal...');
+    }
     if (aktifSwitch && tglDitutup) {
       aktifSwitch.addEventListener('change', () => {
         tglDitutup.disabled = aktifSwitch.checked;
         tglDitutup.required = !aktifSwitch.checked;
+        if (fpTglDitutup?.altInput) {
+          fpTglDitutup.altInput.disabled = aktifSwitch.checked;
+          fpTglDitutup.altInput.required = !aktifSwitch.checked;
+        }
       });
     }
     const hartaSwitch = form.querySelector('#rek-harta');

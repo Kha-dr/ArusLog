@@ -438,7 +438,19 @@ export async function mount(container, params = new URLSearchParams()) {
       altInput: true,
       altFormat: 'd M Y',
       altInputClass: 'form-control input-text-lg date-format',
-      defaultDate: defaultTanggal
+      defaultDate: defaultTanggal,
+      onOpen(_dates, _str, instance) {
+        const target = instance.altInput || instance.input;
+        const cal = instance.calendarContainer;
+        if (!target || !cal) return;
+        requestAnimationFrame(() => {
+          const rect = target.getBoundingClientRect();
+          const calW = cal.getBoundingClientRect().width || cal.offsetWidth || 320;
+          const left = Math.max(8, Math.min(window.innerWidth - calW - 8, rect.left + (rect.width - calW) / 2));
+          cal.style.left = `${left + window.scrollX}px`;
+          cal.style.right = 'auto';
+        });
+      }
     });
   }
 
@@ -518,21 +530,29 @@ export async function mount(container, params = new URLSearchParams()) {
           const rows = await transaksiModel.filter({ search: q, limit: 20 });
           return rows
             .filter((d) => !editId || String(d.id) !== String(editId))
-            .map((d) => ({
-              text: `${d.barang}-${d.id}`,
-              value: String(d.id),
-              html: `
-                <div class="w-100 d-flex justify-content-between flex-row">
-                  <b class="truncate-text">${escapeHtml(d.barang || '')}</b>
-                  <span class="truncate-text">${d.nama_rekening_sumber ? `-${escapeHtml(d.nama_rekening_sumber)}` : ''}${d.nama_rekening_masuk ? `+${escapeHtml(d.nama_rekening_masuk)}` : ''}</span>
-                  <small style="font-size:.75em">[${escapeHtml(d.id)}]</small>
-                </div>
-                <div class="w-100 d-flex justify-content-between">
-                  <b>Rp.${escapeHtml(Number(d.nominal || 0).toLocaleString('id-ID'))}</b>
-                  <span class="truncate-text">${escapeHtml(d.kelompok || '')}</span>
-                </div>
-              `
-            }));
+            .map((d) => {
+              const rekText = [
+                d.nama_rekening_sumber ? `-${d.nama_rekening_sumber}` : '',
+                d.nama_rekening_masuk ? `+${d.nama_rekening_masuk}` : ''
+              ].filter(Boolean).join(' ');
+              const metaRight = [d.kelompok, d.created_at ? String(d.created_at).slice(0, 10) : ''].filter(Boolean).join(' · ');
+              return {
+                text: `${d.barang}-${d.id}`,
+                value: String(d.id),
+                html: `
+                  <div class="w-100 d-flex flex-column gap-1">
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                      <strong class="text-truncate">${escapeHtml(d.barang || '')}</strong>
+                      <span class="small fw-semibold flex-shrink-0">Rp ${escapeHtml(Number(d.nominal || 0).toLocaleString('id-ID'))}</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center gap-2 small opacity-75">
+                      <span class="text-truncate">#${escapeHtml(d.id)} &middot; ${escapeHtml(rekText || d.jenis_transaksi || '')}</span>
+                      <span class="text-truncate flex-shrink-0">${escapeHtml(metaRight)}</span>
+                    </div>
+                  </div>
+                `
+              };
+            });
         }, 350)
       }
     });
