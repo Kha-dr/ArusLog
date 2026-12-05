@@ -516,6 +516,11 @@ async function renderDashboardSummarySheet(body, signal) {
     { signal }
   );
 
+  await fillDashboardSummary(body, signal);
+}
+
+/** Today's totals only (no re-render), so data changes can refresh them in place. */
+async function fillDashboardSummary(body, signal) {
   try {
     const today = formatDBDate(new Date());
     const cashflow = await transaksiModel.cashFlowGraph(today, today);
@@ -752,6 +757,19 @@ function renderOnboardingSheet(body, signal) {
     { signal }
   );
 }
+
+// Keep the summary current when data changes (local edit, Drive sync, other tab).
+let summaryRefreshTimer = null;
+function scheduleSummaryRefresh() {
+  clearTimeout(summaryRefreshTimer);
+  summaryRefreshTimer = setTimeout(() => {
+    const { body } = getElements();
+    if (lastRenderedMode !== 'dashboard' || !body?.querySelector('#nav-sheet-summary-box')) return;
+    fillDashboardSummary(body, contentAbort?.signal || new AbortController().signal);
+  }, 300);
+}
+db.onWrite(scheduleSummaryRefresh);
+window.addEventListener('aruslog:db-updated', scheduleSummaryRefresh);
 
 export async function refreshSheetContent() {
   const { body, navbar } = getElements();
