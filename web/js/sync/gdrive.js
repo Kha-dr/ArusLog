@@ -305,9 +305,67 @@ function buildMultipartBody({ fileId = null, name, mimeType, blobOrBytes }) {
   return { boundary, body };
 }
 
+/**
+ * Why the MCP server (relay) can or cannot renew the Google session, so the UI can say
+ * exactly what is wrong instead of silently falling back to the Google popup.
+ * ok | no_session (sign in once via the relay) | outdated (old deploy, 404) |
+ * server_config (OAuth secrets missing, 500) | unreachable (network/CORS/Access)
+ */
+let relayStatus = null;
+const RELAY_STATUS_LABEL = {
+  ok: 'Terhubung ✓ (sesi diperbarui otomatis)',
+  no_session: 'Perlu masuk Google sekali melalui MCP Server',
+  outdated: 'Rute /web-auth tidak ditemukan di URL ini (URL salah atau mcp-server perlu deploy ulang).',
+  server_config: 'Secret OAuth (GOOGLE_CLIENT_ID/SECRET) belum diatur di MCP Server.',
+  unreachable: 'MCP Server tidak dapat dijangkau (jaringan, CORS, atau Cloudflare Access).'
+};
+
+export function getRelayStatus() {
+  return relayStatus;
+}
+
+export function describeRelayStatus(code = relayStatus) {
+  return RELAY_STATUS_LABEL[code] || '';
+}
+
+function setRelayStatus(code) {
+  relayStatus = code;
+  window.dispatchEvent(new CustomEvent('relay-status', { detail: code }));
+}
+
+function relayStatusFromHttp(status) {
+  if (status === 404) return 'outdated';
+  if (status >= 500) return 'server_config';
+  if (status === 401 || status === 400) return 'no_session';
+  return 'unreachable';
+}
+
+/** Checks the relay refresh route without needing a session (401 = route works). */
+export async function probeRelay(relayUrl = getAuthRelayUrl()) {
+  if (!relayUrl) return null;
+  try {
+    const res = await fetch(`${relayUrl}/web-auth/refresh`, { method: 'POST', credentials: 'include' });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.access_token) {
+        saveSessionToken(data.access_token, Date.now() + (Number(data.expires_in) || 3600) * 1000);
+        setRelayStatus('ok');
+        return 'ok';
+      }
+    }
+    const code = res.ok ? 'no_session' : relayStatusFromHttp(res.status);
+    setRelayStatus(code);
+    return code;
+  } catch {
+    setRelayStatus('unreachable');
+    return 'unreachable';
+  }
+}
+
 export async function trySilentRefresh({ syncAfter = true } = {}) {
   if (isSignedIn()) {
     scheduleSilentRefresh(tokenExpiresAt);
+    if (syncAfter && isOnline()) syncNow().catch(() => {});
     return true;
   }
   const relayUrl = getAuthRelayUrl();
@@ -325,22 +383,25 @@ export async function trySilentRefresh({ syncAfter = true } = {}) {
         credentials: 'include'
       });
       if (!res.ok) {
+        setRelayStatus(relayStatusFromHttp(res.status));
         return false;
       }
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!data?.access_token) {
+        setRelayStatus('no_session');
         return false;
       }
       const expiresInSec = Number(data.expires_in) || 3600;
       saveSessionToken(data.access_token, Date.now() + expiresInSec * 1000);
+      setRelayStatus('ok');
       updateStatus('Saved to Drive ✓', 'success');
 
       if (syncAfter && isOnline()) {
-        await flushPendingDeltas().catch(() => {});
-        await pullIfNewer().catch(() => {});
+        await syncNow().catch(() => {});
       }
       return true;
     } catch {
+      setRelayStatus('unreachable');
       return false;
     } finally {
       silentRefreshPromise = null;
@@ -474,6 +535,9 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
         client_id: clientId,
         scope: GOOGLE_DRIVE_SCOPE,
         ux_mode: 'popup',
+        // Google returns a refresh token only on a consent screen; without it the server
+        // can't set its renewal cookie and the 1-hour re-login comes back.
+        prompt: 'consent',
         hint: prompt !== 'select_account' ? getUserProfile()?.email : undefined,
         callback: async (response) => {
           if (!response || response.error || !response.code) {
@@ -497,6 +561,7 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
 
             const expiresInSec = Number(data.expires_in) || 3600;
             saveSessionToken(data.access_token, Date.now() + expiresInSec * 1000);
+            setRelayStatus(data.has_refresh_token === false ? 'no_session' : 'ok');
             updateStatus('Syncing...', 'info');
             await fetchUserProfile();
 

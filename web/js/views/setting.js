@@ -267,6 +267,17 @@ async function confirmDialog({
   return window.confirm(`${dlgTitle}\n\n${text}`);
 }
 
+function renderRelayStatus() {
+  const el = $('#db-relay-status');
+  if (!el) return;
+  const code = getAuthRelayUrl() ? gdrive.getRelayStatus() : null;
+  el.textContent = code ? `MCP Server: ${gdrive.describeRelayStatus(code)}` : '';
+  el.className = `small mt-1 ${code === 'ok' ? 'text-success' : code === 'no_session' ? 'text-warning' : 'text-danger'}`;
+}
+window.addEventListener('relay-status', () => {
+  if (isMounted) renderRelayStatus();
+});
+
 async function refreshSyncStatus() {
   if (!isMounted || !rootContainer) return;
   const state = gdrive.getSyncState();
@@ -288,6 +299,8 @@ async function refreshSyncStatus() {
     badge.className = `badge ${cls}`;
     badge.textContent = label;
   }
+
+  renderRelayStatus();
 
   const modeEl = $('#db-storage-mode');
   if (modeEl) modeEl.textContent = storageMode;
@@ -319,46 +332,77 @@ async function refreshSyncStatus() {
   if (compactBtn) compactBtn.disabled = !state.signedIn;
 }
 
-async function resolveDriveConflict(info) {
-  if (window.Swal?.fire) {
-    const res = await window.Swal.fire({
-      title: 'Konflik Sinkronisasi Google Drive',
-      text: `Salinan Drive (${info.remoteModifiedTime || 'baru'}) lebih baru dari lokal (${info.localModifiedTime || 'tidak diketahui'}). Pilih tindakan:`,
-      icon: 'warning',
-      showCancelButton: true,
-      showDenyButton: true,
-      confirmButtonText: 'Timpa Drive',
-      denyButtonText: 'Muat Salinan Drive',
-      cancelButtonText: 'Batal',
-      confirmButtonColor: '#d20f39',
-      denyButtonColor: '#04a5e5'
-    });
-    if (res.isConfirmed) {
-      const forced = await gdrive.saveToDrive({ force: true });
-      if (forced?.status === 'saved') showAlert('Database lokal menimpa salinan Drive.', 'success');
-    } else if (res.isDenied) {
-      const pulled = await gdrive.pullIfNewer({ force: true });
-      if (pulled?.status === 'pulled') showAlert('Salinan Google Drive berhasil dimuat.', 'success');
-    }
-    return;
-  }
-  if (window.confirm('Konflik sinkronisasi. OK untuk timpa Drive dengan data lokal?')) {
-    await gdrive.saveToDrive({ force: true });
-    showAlert('Database lokal menimpa salinan Drive.', 'success');
-  }
-}
-
 async function handleDriveSync() {
-  const state = gdrive.getSyncState();
-  const res = state.dirty || state.pendingDeltas > 0 ? await gdrive.saveToDrive() : await gdrive.pullIfNewer();
+  const res = await gdrive.syncNow();
   if (!isMounted) return;
-  if (res?.status === 'conflict') await resolveDriveConflict(res);
-  else if (res?.status === 'saved') showAlert('Database berhasil disimpan ke Google Drive.', 'success');
-  else if (res?.status === 'pulled') showAlert('Database terbaru dimuat dari Google Drive.', 'success');
+  if (res?.status === 'pulled') showAlert('Database terbaru dimuat dari Google Drive.', 'success');
+  else if (res?.status === 'compacted' || res?.status === 'saved') showAlert('Database berhasil disimpan ke Google Drive.', 'success');
   else if (res?.status === 'offline')
     showAlert('Sedang offline. Perubahan ditandai untuk sinkronisasi nanti.', 'warning');
   else if (res?.status === 'unauthenticated') showAlert('Silakan masuk ke Google Drive terlebih dahulu.', 'warning');
   else showAlert('Database sudah sinkron dengan Google Drive.', 'info');
+}
+
+/**
+ * Compare a backup with the live DB by the sync deltas each contains (SYNC_APPLIED).
+ * @returns {Promise<{ risky: boolean, text: string }>} risky = restoring drops changes.
+ */
+async function compareBackupWithCurrent(bytes) {
+  const backupIds = await db.readSyncApplied(bytes);
+  if (!backupIds) {
+    return { risky: false, text: 'Cadangan ini dibuat sebelum pelacakan sinkronisasi, jadi tidak dapat dibandingkan.' };
+  }
+  const currentIds = (await db.queryAll('SELECT delta_id FROM SYNC_APPLIED')).map((r) => String(r.delta_id));
+  const backup = new Set(backupIds);
+  const missing = currentIds.filter((id) => !backup.has(id)).length;
+  const current = new Set(currentIds);
+  const extra = backupIds.filter((id) => !current.has(id)).length;
+  const pending = gdrive.getSyncState().pendingDeltas;
+  const pendingNote = pending > 0 ? ` Ada juga ${pending} perubahan lokal yang belum tersinkron dan hilang jika memilih Ganti Semua.` : '';
+
+  if (missing === 0 && extra === 0) {
+    return { risky: pending > 0, text: `Cadangan sama dengan database saat ini.${pendingNote}` };
+  }
+  if (extra === 0) {
+    return {
+      risky: true,
+      text: `Cadangan ini tertinggal ${missing} perubahan dari database saat ini; perubahan tersebut hilang jika memilih Ganti Semua.${pendingNote}`
+    };
+  }
+  if (missing === 0) {
+    return {
+      risky: pending > 0,
+      text: `Cadangan ini berisi ${extra} perubahan yang belum ada di database saat ini.${pendingNote}`
+    };
+  }
+  return {
+    risky: true,
+    text: `Cadangan dan database saat ini sudah berbeda: cadangan tidak memiliki ${missing} perubahan, tetapi memiliki ${extra} perubahan lain.${pendingNote}`
+  };
+}
+
+/**
+ * Restore = merge by default (nothing is lost); "Ganti" replaces everything with the backup.
+ * @returns {Promise<'merge' | 'restore' | 'cancel'>}
+ */
+async function confirmRestore(fileName, comparison) {
+  if (!window.Swal?.fire) {
+    return window.confirm(`Gabungkan "${fileName}" dengan data saat ini?`) ? 'merge' : 'cancel';
+  }
+  const res = await window.Swal.fire({
+    title: 'Pulihkan Cadangan?',
+    icon: 'question',
+    text: comparison.text,
+    showDenyButton: true,
+    showCancelButton: true,
+    confirmButtonText: 'Gabungkan',
+    denyButtonText: 'Ganti Semua',
+    cancelButtonText: 'Batal',
+    denyButtonColor: '#d20f39'
+  });
+  if (res.isConfirmed) return 'merge';
+  if (res.isDenied) return 'restore';
+  return 'cancel';
 }
 
 async function handleRestoreSqlite(event) {
@@ -374,23 +418,21 @@ async function handleRestoreSqlite(event) {
       showAlert('File yang dipilih bukan database SQLite yang valid.', 'danger');
       return;
     }
-    const decision = await guardLocalImportWhileSignedIn(file.name);
+    const comparison = await compareBackupWithCurrent(bytes);
+    if (!isMounted) return;
+    const decision = await confirmRestore(file.name, comparison);
     if (decision === 'cancel' || !isMounted) return;
-
-    if (decision === 'proceed') {
-      const ok = await confirmDialog({
-        title: 'Pulihkan Database SQLite?',
-        text: `Database lokal saat ini akan digantikan oleh "${file.name}".`,
-        confirmButtonText: 'Ya, Pulihkan',
-        confirmButtonColor: '#d20f39'
-      });
-      if (!ok || !isMounted) return;
+    if (decision === 'merge') {
+      // Pull Drive first: the merged result is uploaded as the new snapshot (auto-save).
+      if (gdrive.isSignedIn()) await gdrive.syncNow();
+      const merged = await db.mergeDb(bytes);
+      window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
+      showAlert(`Cadangan digabungkan: ${merged.added} baru, ${merged.updated} diperbarui.`, 'success');
+      refreshSyncStatus();
+      return;
     }
-
+    // While signed in, the import is uploaded to Drive automatically (gdrive auto-save).
     await db.importDb(bytes);
-    if (decision === 'overwrite_drive') {
-      await gdrive.saveToDrive({ force: true });
-    }
     window.dispatchEvent(new CustomEvent('aruslog:db-updated'));
     showAlert('Database SQLite berhasil dipulihkan.', 'success');
     refreshSyncStatus();
@@ -441,7 +483,8 @@ function buildHtml() {
                       <input type="url" id="db-auth-relay-url" class="form-control" placeholder="https://aruslog-mcp.example.workers.dev" value="${escapeHtml(getAuthRelayUrl())}">
                       <button type="button" id="btn-save-auth-relay" class="btn db-btn-outline text-nowrap">Simpan</button>
                     </div>
-                    <div class="small text-muted">Otomatis menyinkronkan Google Client ID &amp; pembaruan sesi Google Drive setiap 1 jam.</div>
+                    <div class="small text-muted">Isi agar tidak perlu login Google ulang tiap 1 jam.</div>
+                    <div id="db-relay-status" class="small mt-1" role="status"></div>
                   </div>
                   <div class="pt-1">
                     <button type="button" id="btn-drive-compact" class="btn btn-sm db-btn-warning py-2 w-100" title="Gabungkan riwayat delta di Drive ke snapshot utama agar sync lebih cepat"><i class="fas fa-compress-alt me-1"></i>Padatkan Data Drive</button>
@@ -574,6 +617,10 @@ export async function mount(container, _params) {
             );
             return;
           }
+          if (resp.status === 404) {
+            showAlert(`MCP Server di ${val} tidak punya rute /web-auth. Periksa URL atau deploy ulang mcp-server.`, 'error');
+            return;
+          }
           if (resp.ok) {
             const cfg = await resp.json().catch(() => null);
             syncedClientId = String(cfg?.googleClientId || '').trim();
@@ -594,22 +641,26 @@ export async function mount(container, _params) {
           if (prevClientId && prevClientId !== syncedClientId && gdrive.isSignedIn()) {
             gdrive.signOut();
           }
-          showAlert('MCP Server terhubung & Google Client ID otomatis disinkronkan.', 'success');
-        } else {
-          showAlert('URL MCP Server disimpan.', 'success');
         }
+
+        // Verify the session-renewal route itself; only call it "connected" if it works.
+        const relay = await gdrive.probeRelay(val);
         refreshSyncStatus();
         if (!isMounted) return;
+        if (relay !== 'ok' && relay !== 'no_session') {
+          showAlert(`URL disimpan, tetapi pembaruan sesi tidak berfungsi: ${gdrive.describeRelayStatus(relay)}`, 'error');
+          return;
+        }
 
-        // Connect and sync right away instead of waiting for the next manual action.
-        if (gdrive.isSignedIn()) {
+        if (relay === 'ok') {
+          showAlert('MCP Server terhubung. Sesi Google Drive diperbarui otomatis.', 'success');
           await handleDriveSync();
-        } else if (await gdrive.trySilentRefresh({ syncAfter: true })) {
-          if (isMounted) showAlert('Sesi Google Drive dipulihkan & tersinkronisasi.', 'success');
         } else if (
+          // The refresh cookie only exists after one Google sign-in through the MCP server,
+          // even if this device is already signed in the old way.
           await confirmDialog({
-            title: 'Sambungkan Google Drive?',
-            text: 'Masuk dengan Google sekarang agar data langsung tersinkronisasi melalui MCP Server.',
+            title: 'Masuk Google sekali lagi',
+            text: 'MCP Server siap. Masuk Google sekali melalui MCP Server agar sesi tidak perlu login ulang tiap 1 jam.',
             icon: 'question',
             confirmButtonText: 'Masuk & Sync'
           })
@@ -633,6 +684,8 @@ export async function mount(container, _params) {
           showAlert('Sinkronisasi Google Drive dibatalkan.', 'info');
         } else if (res?.action === 'uploaded_local') {
           showAlert('Database lokal berhasil diunggah ke Google Drive.', 'success');
+        } else if (res?.action === 'merged') {
+          showAlert(`Data digabungkan: ${res.added} baru, ${res.updated} diperbarui.`, 'success');
         } else {
           showAlert('Masuk & memuat database terbaru dari Google Drive.', 'success');
         }
