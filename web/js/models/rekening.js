@@ -1,4 +1,5 @@
 import { db } from '../db/client.js';
+import { newRecordId, nowStamp } from '../db/ids.js';
 
 const TABLE = 'REKENING';
 const VIEW = 'REKENING_SALDO';
@@ -159,9 +160,9 @@ export async function getSaldoHarta(id) {
 }
 
 export async function insertRekening(data) {
-  const cols = [];
-  const placeholders = [];
-  const bind = [];
+  const cols = ['id', 'updated_at'];
+  const placeholders = ['?', '?'];
+  const bind = [newRecordId(), nowStamp()];
 
   for (const col of ALLOWED_COLUMNS) {
     if (Object.hasOwn(data, col) && data[col] !== undefined) {
@@ -171,7 +172,7 @@ export async function insertRekening(data) {
     }
   }
 
-  if (cols.length === 0) {
+  if (cols.length === 2) {
     throw new Error('No valid columns provided for REKENING insert.');
   }
 
@@ -197,6 +198,8 @@ export async function updateRekening(id, data = {}) {
     return { changes: 0 };
   }
 
+  assignments.push('updated_at = ?');
+  bind.push(nowStamp());
   bind.push(id);
   const res = await db.run(`UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`, bind);
   return { changes: res.changes };

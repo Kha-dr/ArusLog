@@ -80,6 +80,40 @@
   <link rel="stylesheet" type="text/css" href="./assets/css/style.css" />
 
   <style>
+    /* Disable the browser's pull-to-reload; pull-refresh.js syncs data instead. */
+    html,
+    body {
+      overscroll-behavior-y: contain;
+    }
+
+    .ptr-indicator {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      z-index: 1080;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: var(--bg-color);
+      color: var(--green-color);
+      border: 2px solid var(--green-color);
+      box-shadow: var(--nav-box-shadow);
+      transform: translate(-50%, -48px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .ptr-indicator i {
+      transition: transform 0.2s;
+    }
+
+    .ptr-indicator.ptr-animate {
+      transition: transform 0.25s, opacity 0.25s;
+    }
+
     .app-header {
       display: flex;
       flex-direction: column;
@@ -190,10 +224,16 @@
       transition: all 0.1s;
     }
 
-    nav.container-full .navbar .nav-link .special:focus,
-    nav.container-full .navbar .nav-link .special:active,
-    nav.container-full .navbar .nav-link .special:hover {
+    /* Touch has no real hover: :hover/:focus stick after a tap or long-press, so the
+       grow effect is hover-devices + keyboard focus only; :active works everywhere. */
+    nav.container-full .navbar .nav-link .special:focus-visible,
+    nav.container-full .navbar .nav-link .special:active {
       font-size: 1.52em;
+    }
+    @media (hover: hover) {
+      nav.container-full .navbar .nav-link .special:hover {
+        font-size: 1.52em;
+      }
     }
 
     #nav-record-btn .nav-record-sync-icon {
@@ -227,10 +267,14 @@
       top: 65%;
     }
 
-    nav.container-full .navbar .nav-link:focus,
-    nav.container-full .navbar .nav-link:active,
-    nav.container-full .navbar .nav-link:hover {
+    nav.container-full .navbar .nav-link:focus-visible,
+    nav.container-full .navbar .nav-link:active {
       font-size: 1.7em;
+    }
+    @media (hover: hover) {
+      nav.container-full .navbar .nav-link:hover {
+        font-size: 1.7em;
+      }
     }
 
     nav.container-full .navbar-collapse {
@@ -269,14 +313,22 @@
       font-weight: 500;
     }
 
-    nav.container-full .navbar-collapse .navbar-more .nav-link:hover,
     nav.container-full .navbar-collapse .navbar-more .nav-link:active,
-    nav.container-full .navbar-collapse .navbar-more .nav-link:focus {
+    nav.container-full .navbar-collapse .navbar-more .nav-link:focus-visible {
       color: var(--primary-color);
       font-weight: 700;
       border-block: 5px solid;
       border-image-source: linear-gradient(to left, transparent 20%, var(--primary-color) 50%, transparent 80%);
       border-image-slice: 1;
+    }
+    @media (hover: hover) {
+      nav.container-full .navbar-collapse .navbar-more .nav-link:hover {
+        color: var(--primary-color);
+        font-weight: 700;
+        border-block: 5px solid;
+        border-image-source: linear-gradient(to left, transparent 20%, var(--primary-color) 50%, transparent 80%);
+        border-image-slice: 1;
+      }
     }
 
     nav.container-full::before {
@@ -313,6 +365,12 @@
       visibility: hidden;
       pointer-events: none;
     }
+      /* Nav links: no long-press link menu / text selection on phones. */
+    nav a, nav button {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
   </style>
 </head>
 
@@ -341,6 +399,7 @@
         <span class="app-brand-wordmark"><span>Arus</span><span
             style="color: var(--primary-color); font-style: italic">Log</span></span>
       </div>
+      <div id="drive-status-pill" class="small text-muted text-center" role="status" aria-live="polite" hidden></div>
     </div>
   </header>
 

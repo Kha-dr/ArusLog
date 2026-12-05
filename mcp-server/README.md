@@ -31,6 +31,8 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler deploy
 ```
 
+Receipt-upload links (`upload_url`) point to your ArusLog PWA. The PWA records its own address on the Drive snapshot when it saves, so no setup is needed. To force an address, set `APP_URL` (for example `APP_URL=https://your-pwa.example`) as a Worker variable or env var.
+
 Check `/health`:
 
 ```bash

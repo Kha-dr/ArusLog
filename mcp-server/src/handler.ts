@@ -23,6 +23,8 @@ import {
 } from './web-auth.js';
 
 export interface Env extends OAuthEnv {
+  /** Optional: the PWA address for receipt-upload links (self-hosters with their own PWA). */
+  APP_URL?: string;
   ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
@@ -106,7 +108,7 @@ function extractBearerToken(request: Request): string | null {
   return match ? match[1].trim() : null;
 }
 
-async function handleMcpRequest(request: Request, origin: string): Promise<Response> {
+async function handleMcpRequest(request: Request, origin: string, env: Env): Promise<Response> {
   let body: JsonRpcRequest;
   try {
     body = (await request.json()) as JsonRpcRequest;
@@ -174,7 +176,7 @@ async function handleMcpRequest(request: Request, origin: string): Promise<Respo
       }
 
       try {
-        const result = await callMcpTool(toolName, toolArgs, accessToken);
+        const result = await callMcpTool(toolName, toolArgs, accessToken, env.APP_URL || '');
         const isError =
           typeof result === 'object' &&
           result !== null &&
@@ -343,7 +345,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   if (path === '/mcp') {
     if (request.method === 'POST') {
-      return handleMcpRequest(request, origin);
+      return handleMcpRequest(request, origin, env);
     }
     return jsonResponse(
       { error: 'method_not_allowed', error_description: 'Use POST /mcp for JSON-RPC 2.0 requests.' },

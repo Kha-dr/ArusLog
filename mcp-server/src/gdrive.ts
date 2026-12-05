@@ -11,6 +11,7 @@ export interface DriveFileMeta {
   name: string;
   modifiedTime?: string;
   size?: string;
+  appProperties?: Record<string, string>;
 }
 
 export interface DeltaFileMeta {
@@ -40,6 +41,8 @@ export interface LoadedDriveSqlite {
   fileId: string | null;
   modifiedTime: string | null;
   bytes: Uint8Array | null;
+  /** PWA address the app last saved from (snapshot appProperties.appUrl), for upload links. */
+  appUrl?: string | null;
 }
 
 export interface SavedDriveSqlite {
@@ -164,21 +167,6 @@ function generateRandomHex4(): string {
     .padStart(4, '0');
 }
 
-function isDeltaAfterOrAtSnapshot(
-  deltaModifiedTime: string | undefined,
-  snapshotModifiedTime: string | null
-): boolean {
-  if (!snapshotModifiedTime || !deltaModifiedTime) {
-    return true;
-  }
-  const deltaMs = Date.parse(deltaModifiedTime);
-  const snapMs = Date.parse(snapshotModifiedTime);
-  if (!Number.isNaN(deltaMs) && !Number.isNaN(snapMs)) {
-    return deltaMs >= snapMs;
-  }
-  return deltaModifiedTime >= snapshotModifiedTime;
-}
-
 export async function findAppDataFile(
   accessToken: string,
   name: string = DRIVE_DB_FILENAME
@@ -188,7 +176,7 @@ export async function findAppDataFile(
   const params = new URLSearchParams({
     spaces: 'appDataFolder',
     q: query,
-    fields: 'files(id,name,modifiedTime,size)',
+    fields: 'files(id,name,modifiedTime,size,appProperties)',
     orderBy: 'modifiedTime desc',
     pageSize: '1'
   });
@@ -217,7 +205,8 @@ export async function loadSqliteFromDrive(accessToken: string): Promise<LoadedDr
   return {
     fileId: file.id,
     modifiedTime: file.modifiedTime ?? null,
-    bytes: new Uint8Array(buffer)
+    bytes: new Uint8Array(buffer),
+    appUrl: file.appProperties?.appUrl || null
   };
 }
 
@@ -378,9 +367,11 @@ export async function loadSqliteWithDeltas(
     listDeltaFiles(accessToken)
   ]);
 
-  const relevantFiles = snapshot.fileId
-    ? allDeltaFiles.filter((f) => isDeltaAfterOrAtSnapshot(f.modifiedTime, snapshot.modifiedTime))
-    : allDeltaFiles;
+  // Every delta still on Drive is applied. Compaction deletes exactly the deltas it folded
+  // into the snapshot, so a remaining delta is not in the snapshot (or, if a delete failed,
+  // replays harmlessly). Filtering by modifiedTime instead dropped deltas uploaded during
+  // a compaction.
+  const relevantFiles = allDeltaFiles;
 
   const deltas = await Promise.all(
     relevantFiles.map(async (file): Promise<LoadedDelta> => {

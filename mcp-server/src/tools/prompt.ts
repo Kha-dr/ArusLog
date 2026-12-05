@@ -173,6 +173,8 @@ Visual column conventions:
 
 === ATTACHMENT RULES ===
 
+- After catat_transaksi/update_transaksi, if the result has "uploads", show each upload_url to the user as a link to upload the receipt.
+
 - FALSE (default / x): routine/small purchases (food, ojek, topup, daily groceries/necessities)
 - TRUE (✓): exclusive/rare/significant items (gadget, electronics, furniture, expensive assets, official receipts/invoices) for proof/warranty
 

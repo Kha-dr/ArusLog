@@ -11,6 +11,16 @@ const HTML_ESCAPE_MAP = {
  * @param {*} str
  * @returns {string}
  */
+/**
+ * Short display form of a record ID: legacy IDs padded to 4 digits (#0042), long
+ * cross-device IDs as their last 6 digits (#…045217). Show the full ID where exactness matters.
+ * @param {string|number} id
+ */
+export function formatRecordId(id) {
+  const s = String(id ?? '');
+  return s.length > 6 ? `…${s.slice(-6)}` : s.padStart(4, '0');
+}
+
 export function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);

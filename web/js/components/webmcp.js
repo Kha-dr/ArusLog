@@ -2,6 +2,7 @@ import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
 import * as wishlistModel from '../models/wishlist.js';
 import { formatDBDate } from '../utils.js';
+import { showUploadPrompt } from './attach-upload.js';
 
 export const WEBMCP_SYSTEM_PROMPT = `
 You are a personal finance recording assistant connected to the ArusLog app via WebMCP tools.
@@ -177,6 +178,8 @@ Visual column conventions:
 * If any important assumption was made (e.g. prorata discount, default account), write a brief note below the code block.
 
 === ATTACHMENT RULES ===
+
+- If a tool result has "awaiting_upload", the app already shows an upload card: tell the user to tap "Unggah" there. Do not give links.
 
 - FALSE (default / x): routine/small purchases (food, ojek, topup, daily groceries/necessities)
 - TRUE (✓): exclusive/rare/significant items (gadget, electronics, furniture, expensive assets, official receipts/invoices) for proof/warranty
@@ -377,11 +380,17 @@ const WebMCPToolCatatTransaksi = {
       const results = await transaksiModel.insertBatch(normalizedItems, Boolean(params.autoRelate));
       notifyDbUpdated();
 
+      const awaiting = normalizedItems
+        .map((item, i) => (item.attachment === 'uploading' ? { id: results[i].id, barang: item.barang } : null))
+        .filter(Boolean);
+      showUploadPrompt(awaiting);
+
       return {
         success: true,
         count: results.length,
         ids: results.map((r) => r.id),
-        data: results
+        data: results,
+        ...(awaiting.length ? { awaiting_upload: awaiting.map((r) => r.id) } : {})
       };
     } catch (err) {
       return { success: false, error: err.message };
@@ -515,7 +524,7 @@ const WebMCPToolUpdateTransaksi = {
             relasi_transaksi: { type: 'integer' },
             keterangan: { type: 'string' },
             review: { type: 'string' },
-            attachment: { type: 'string' }
+            attachment: { type: 'boolean', description: 'TRUE jika ingin mengunggah/menambah struk/nota baru.' }
           },
           required: ['id']
         }
@@ -533,6 +542,7 @@ const WebMCPToolUpdateTransaksi = {
 
       const itemsToProcess = rawItems.slice(0, MAX_BATCH_UPDATE);
       const results = [];
+      const awaiting = [];
 
       for (const item of itemsToProcess) {
         if (!item || item.id === undefined || item.id === null || item.id === '') {
@@ -542,15 +552,24 @@ const WebMCPToolUpdateTransaksi = {
         if (Object.hasOwn(partialFields, 'jenis_transaksi')) {
           partialFields.jenis_transaksi = normalizeJenisTransaksi(partialFields.jenis_transaksi);
         }
+        // attachment is a flag: true = waiting for a (new) file; false = leave it as is.
+        if (partialFields.attachment === true) partialFields.attachment = 'uploading';
+        else if (partialFields.attachment === false) delete partialFields.attachment;
         const res = await transaksiModel.updateTransaksi(id, partialFields);
         results.push({ id, changes: res.changes });
+        if (partialFields.attachment === 'uploading') {
+          const tx = await transaksiModel.getById(id);
+          if (tx) awaiting.push({ id: tx.id, barang: tx.barang });
+        }
       }
 
       notifyDbUpdated();
+      showUploadPrompt(awaiting);
       return {
         success: true,
         updated: results.length,
-        data: results
+        data: results,
+        ...(awaiting.length ? { awaiting_upload: awaiting.map((r) => r.id) } : {})
       };
     } catch (err) {
       return { success: false, error: err.message };

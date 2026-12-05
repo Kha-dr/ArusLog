@@ -1,4 +1,5 @@
 import { db } from '../db/client.js';
+import { newRecordId, nowStamp } from '../db/ids.js';
 
 const TABLE = 'TRANSAKSI';
 
@@ -62,9 +63,9 @@ function formatLocalDateTime(date = new Date()) {
 }
 
 function buildInsertStatement(data, allowedColumns = ALLOWED_INSERT_COLUMNS) {
-  const cols = [];
-  const placeholders = [];
-  const bind = [];
+  const cols = ['id', 'updated_at'];
+  const placeholders = ['?', '?'];
+  const bind = [newRecordId(), nowStamp()];
 
   for (const col of allowedColumns) {
     if (Object.hasOwn(data, col) && data[col] !== undefined) {
@@ -74,7 +75,7 @@ function buildInsertStatement(data, allowedColumns = ALLOWED_INSERT_COLUMNS) {
     }
   }
 
-  if (cols.length === 0) {
+  if (cols.length === 2) {
     throw new Error('No valid columns provided for TRANSAKSI insert.');
   }
 
@@ -91,10 +92,11 @@ function buildInsertStatement(data, allowedColumns = ALLOWED_INSERT_COLUMNS) {
  */
 export async function getById(id) {
   if (id === null || id === undefined || id === '') return null;
-  const raw = String(id).trim();
-  const padded = /^\d+$/.test(raw) ? raw.padStart(4, '0') : raw;
+  const raw = String(id).trim().replace(/^#/, '');
+  if (!/^\d+$/.test(raw)) return null;
 
-  const row = await db.queryOne(`SELECT * FROM ${TABLE} WHERE printf('%04d', id) = ?`, [padded]);
+  // Number() drops zero padding ("0042" → 42) and handles 13-digit cross-device IDs.
+  const row = await db.queryOne(`SELECT * FROM ${TABLE} WHERE id = ?`, [Number(raw)]);
 
   if (!row) return null;
   return {
@@ -425,6 +427,8 @@ export async function updateTransaksi(id, partialData = {}) {
     return { changes: 0 };
   }
 
+  assignments.push('updated_at = ?');
+  bind.push(nowStamp());
   bind.push(id);
   const res = await db.run(`UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`, bind);
   return { changes: res.changes };

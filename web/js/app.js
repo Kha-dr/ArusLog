@@ -15,6 +15,7 @@ import {
 } from './components/nav-sheet.js';
 import { ensureDashboardAssets, setLoading, showAlert } from './utils.js';
 import { getAuthRelayUrl } from './config.js';
+import { initPullToRefresh } from './components/pull-refresh.js';
 
 window.showAlert = showAlert;
 
@@ -164,14 +165,25 @@ async function syncGoogleAuthButton() {
  * @param {string} [variant='secondary'] Bootstrap color variant (secondary, success, warning, danger, info)
  */
 export function setDriveStatus(text, variant = 'secondary') {
-  const pill = document.getElementById('drive-status-pill');
-  if (pill) {
-    pill.className = `badge rounded-pill text-bg-${variant}`;
-    const icon = document.createElement('i');
-    icon.className = variant === 'success' ? 'fab fa-google-drive me-1' : 'fas fa-hard-drive me-1';
-    pill.replaceChildren(icon, document.createTextNode(String(text || 'Local Mode')));
-  }
+  renderSyncStatus(text === 'Syncing...');
   syncGoogleAuthButton();
+}
+
+/**
+ * One plain line under the logo: does this phone match Drive? Hidden when Drive isn't used.
+ * @param {boolean} [syncing]
+ */
+function renderSyncStatus(syncing = false) {
+  const el = document.getElementById('drive-status-pill');
+  if (!el) return;
+  if (!gdrive.getUserProfile()) {
+    el.hidden = true;
+    return;
+  }
+  const { pendingDeltas, pendingAttachments, dirty } = gdrive.getSyncState();
+  const unsynced = (pendingDeltas || (dirty ? 1 : 0)) + pendingAttachments;
+  el.hidden = false;
+  el.textContent = syncing ? 'Menyinkronkan…' : unsynced > 0 ? `${unsynced} belum tersinkron` : 'Tersinkron ✓';
 }
 
 /**
@@ -323,6 +335,7 @@ function initGoogleAuthButton() {
 }
 
 function syncDriveReconnectPill() {
+  renderSyncStatus();
   const btn = document.getElementById('nav-record-btn');
   if (!btn) return;
 
@@ -339,6 +352,65 @@ function syncDriveReconnectPill() {
   btn.setAttribute('aria-label', needsSync ? 'Sinkronkan ulang Google Drive' : 'Catat Transaksi');
 }
 
+let lastVisibleSyncAt = 0;
+
+/**
+ * With an MCP server URL set, an expired token can be renewed silently via its refresh
+ * cookie: try that before showing the Sync Drive button. (Timers are throttled in the
+ * background, so the scheduled refresh often hasn't run when the user comes back.)
+ */
+let lastAlertedRelayStatus = null;
+const RELAY_BROKEN = new Set(['outdated', 'server_config', 'unreachable']);
+
+/** Say once (per new problem) why the MCP server could not renew the session. */
+function alertRelayProblem() {
+  const code = gdrive.getRelayStatus();
+  if (!RELAY_BROKEN.has(code) || code === lastAlertedRelayStatus) return;
+  lastAlertedRelayStatus = code;
+  showAlert(`MCP Server gagal memperbarui sesi: ${gdrive.describeRelayStatus(code)}`, 'danger');
+}
+
+async function renewSessionThenUpdatePill() {
+  if (!gdrive.isSignedIn() && gdrive.getUserProfile() && getAuthRelayUrl()) {
+    if (!(await gdrive.trySilentRefresh().catch(() => false))) alertRelayProblem();
+    else lastAlertedRelayStatus = null;
+  }
+  syncDriveReconnectPill();
+}
+
+/** Pull-to-refresh: sync with Drive (the source of truth), then redraw the current view. */
+async function refreshFromDrive() {
+  // Expired session + MCP server URL: renew silently first, then sync as usual.
+  if (!gdrive.isSignedIn() && gdrive.getUserProfile() && getAuthRelayUrl()) {
+    await gdrive.trySilentRefresh({ syncAfter: false }).catch(() => false);
+  }
+  if (gdrive.isSignedIn()) {
+    try {
+      const res = await gdrive.syncNow();
+      lastVisibleSyncAt = Date.now();
+      if (res?.status === 'offline') showAlert('Sedang offline. Menampilkan data di perangkat.', 'warning');
+    } catch (err) {
+      showAlert(`Gagal sinkronisasi: ${err?.message || err}`, 'danger');
+    }
+  } else if (gdrive.getUserProfile()) {
+    syncDriveReconnectPill();
+    if (getAuthRelayUrl() && RELAY_BROKEN.has(gdrive.getRelayStatus())) {
+      showAlert(`MCP Server bermasalah: ${gdrive.describeRelayStatus()}`, 'danger');
+    } else {
+      showAlert('Sesi Google Drive berakhir. Ketuk Sync Drive untuk masuk lagi.', 'warning');
+    }
+  }
+  // Don't redraw the entry form: it would throw away what the user is typing.
+  if (currentRoutePath !== '/record' && currentRoutePath !== '/onboarding') {
+    await renderCurrentRoute();
+  }
+}
+
+// Android Chrome ignores -webkit-touch-callout: block the long-press link menu on nav links.
+document.querySelector('nav')?.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('a, button')) e.preventDefault();
+});
+
 function initDriveReconnectPill() {
   const btn = document.getElementById('nav-record-btn');
   if (!btn) return;
@@ -353,7 +425,18 @@ function initDriveReconnectPill() {
     const iconEl = btn.querySelector('.nav-record-sync-icon');
     iconEl?.classList.add('fa-spin');
     try {
-      const res = await signInGoogleWithProtection();
+      // Silent renewal first (MCP server URL set). If the MCP server itself is broken, the
+      // popup would fail too (it signs in through the same server): say why and stop.
+      let res;
+      if (await gdrive.trySilentRefresh().catch(() => false)) {
+        res = { action: 'renewed' };
+      } else if (getAuthRelayUrl() && RELAY_BROKEN.has(gdrive.getRelayStatus())) {
+        lastAlertedRelayStatus = gdrive.getRelayStatus();
+        showAlert(`MCP Server bermasalah: ${gdrive.describeRelayStatus()}`, 'danger');
+        return;
+      } else {
+        res = await signInGoogleWithProtection();
+      }
       if (res?.action !== 'cancelled') {
         showAlert('Google Drive tersinkronisasi.', 'success');
       }
@@ -369,12 +452,17 @@ function initDriveReconnectPill() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      syncDriveReconnectPill();
+      renewSessionThenUpdatePill();
+      // Pick up changes written elsewhere (e.g. by the MCP server) when returning to the app.
+      if (gdrive.isSignedIn() && Date.now() - lastVisibleSyncAt > 2 * 60_000) {
+        lastVisibleSyncAt = Date.now();
+        gdrive.syncNow().catch(() => {});
+      }
     }
   });
   window.addEventListener('aruslog:db-updated', syncDriveReconnectPill);
   // Token expiry (~1 hour) fires no event, so re-check periodically while the tab stays open.
-  setInterval(syncDriveReconnectPill, 60_000);
+  setInterval(renewSessionThenUpdatePill, 60_000);
 }
 
 function setupPwaInstall() {
@@ -468,7 +556,12 @@ async function bootstrap() {
       }
     },
     onCollapseFromOnboarding: () => {
-      if (currentRoutePath === '/onboarding') {
+      // Only when the sheet was collapsed on the onboarding screen itself. If the hash already
+      // points elsewhere, renderCurrentRoute() is rendering that route and calls closeSheet();
+      // with the sheet already shut, snapSheetTo() runs this synchronously, and navigating
+      // again re-enters renderCurrentRoute() → closeSheet() → here: an endless microtask loop
+      // that freezes the page (currentRoutePath is still '/onboarding' until the view mounts).
+      if (currentRoutePath === '/onboarding' && parseHash().path === '/onboarding') {
         const savedRoute = sessionStorage.getItem(SESSION_ROUTE_KEY);
         if (savedRoute && savedRoute !== '/record' && ROUTES[savedRoute]) {
           navigate(savedRoute);
@@ -503,10 +596,14 @@ async function bootstrap() {
   enableLocalFileAutoSave();
   initGoogleAuthButton();
   initDriveReconnectPill();
+  initPullToRefresh({ onRefresh: refreshFromDrive });
+  // On open, bring in what changed elsewhere (MCP, other device): Drive is the source of truth.
   if (gdrive.isSignedIn()) {
-    setDriveStatus('Saved to Drive ✓', 'success');
+    lastVisibleSyncAt = Date.now();
+    gdrive.syncNow().catch(() => {});
   } else if (getAuthRelayUrl() && gdrive.getUserProfile()) {
-    gdrive.trySilentRefresh().catch(() => {});
+    lastVisibleSyncAt = Date.now();
+    gdrive.trySilentRefresh().then((ok) => ok || alertRelayProblem()).catch(() => {});
   }
 
   if (!window.location.hash) {

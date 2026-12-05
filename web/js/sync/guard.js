@@ -37,62 +37,38 @@ export async function signInGoogleWithProtection() {
     return { action: 'uploaded_local' };
   }
 
-  const localSource = stats.localFile ? `File: ${stats.localFile.name}` : 'Browser Lokal';
-  const remoteInfo = remoteFile
-    ? `Tersedia (${new Date(remoteFile.modifiedTime).toLocaleString('id-ID')}${remoteFile.size ? `, ${(Number(remoteFile.size) / 1024).toFixed(1)} KB` : ''})`
-    : 'Belum ada database di Google Drive';
-
-  if (window.Swal?.fire) {
-    const res = await window.Swal.fire({
-      title: 'Sinkronkan dengan Google Drive?',
-      icon: 'question',
-      html: /*html*/ `
-        <div class="text-start small">
-          <div class="p-2 rounded border mb-2 bg-light">
-            <strong>Data Lokal (${escapeHtml(localSource)}):</strong><br>
-            ${escapeHtml(stats.rekeningCount)} rekening &bull; ${escapeHtml(stats.txCount)} transaksi (Terakhir: ${escapeHtml(stats.lastDate)})
-          </div>
-          <div class="p-2 rounded border bg-light">
-            <strong>Google Drive:</strong><br>
-            ${escapeHtml(remoteInfo)}
-          </div>
-        </div>
-      `,
-      showDenyButton: Boolean(remoteFile),
-      showCancelButton: true,
-      confirmButtonText: 'Upload Lokal ke Drive',
-      denyButtonText: 'Gunakan Data Drive',
-      cancelButtonText: 'Batal'
-    });
-
-    if (res.isConfirmed) {
-      await gdrive.saveToDrive({ force: true });
-      return { action: 'uploaded_local' };
-    }
-    if (res.isDenied && remoteFile) {
-      await disconnectLocalFile();
-      await gdrive.pullIfNewer({ force: true });
-      return { action: 'pulled_drive' };
-    }
-
-    gdrive.signOut();
-    return { action: 'cancelled' };
+  if (!remoteFile) {
+    await gdrive.saveToDrive({ force: true });
+    return { action: 'uploaded_local' };
   }
 
-  // Fallback without Swal
-  if (remoteFile) {
-    const useDrive = window.confirm(
-      `Data lokal (${stats.txCount} transaksi) ditemukan.\nOK = Gunakan Data Google Drive (timpa lokal)\nCancel = Batal`
-    );
-    if (!useDrive) {
-      gdrive.signOut();
-      return { action: 'cancelled' };
-    }
+  // Both sides have data: merge, nothing is lost. Only legacy short-ID data can't be merged
+  // (ids collide); then the user picks which copy to keep.
+  try {
+    const merged = await gdrive.mergeWithDrive();
+    return { action: 'merged', ...merged };
+  } catch (err) {
+    if (!/ID lama/.test(err?.message || '')) throw err;
+  }
+
+  const keepDrive = window.Swal?.fire
+    ? (
+        await window.Swal.fire({
+          title: 'Pilih data yang dipakai',
+          icon: 'question',
+          text: `Data lama tidak bisa digabung. Perangkat ini: ${stats.txCount} transaksi. Google Drive: diperbarui ${new Date(remoteFile.modifiedTime).toLocaleString('id-ID')}.`,
+          showDenyButton: true,
+          confirmButtonText: 'Pakai Drive',
+          denyButtonText: 'Pakai Perangkat Ini'
+        })
+      ).isConfirmed
+    : window.confirm('Data lama tidak bisa digabung.\nOK = pakai data Google Drive, Batal = pakai data perangkat ini.');
+
+  if (keepDrive) {
     await disconnectLocalFile();
     await gdrive.pullIfNewer({ force: true });
     return { action: 'pulled_drive' };
   }
-
   await gdrive.saveToDrive({ force: true });
   return { action: 'uploaded_local' };
 }

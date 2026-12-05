@@ -2,6 +2,8 @@ import { type Database, type SqlValue } from 'sql.js';
 import { type DeltaBindValue, type DeltaOp } from '../gdrive.js';
 import {
   formatDBDate,
+  newRecordId,
+  nowStamp,
   queryAll,
   runStmt,
   type McpToolDefinition,
@@ -131,9 +133,9 @@ function buildTransaksiInsertStatement(data: Record<string, unknown>): {
   bind: DeltaBindValue[];
   cols: string[];
 } {
-  const cols: string[] = [];
-  const placeholders: string[] = [];
-  const bind: DeltaBindValue[] = [];
+  const cols: string[] = ['id', 'updated_at'];
+  const placeholders: string[] = ['?', '?'];
+  const bind: DeltaBindValue[] = [newRecordId(), nowStamp()];
 
   for (const col of TRANSAKSI_INSERT_COLUMNS) {
     if (Object.hasOwn(data, col) && data[col] !== undefined) {
@@ -143,7 +145,7 @@ function buildTransaksiInsertStatement(data: Record<string, unknown>): {
     }
   }
 
-  if (cols.length === 0) {
+  if (cols.length === 2) {
     throw new Error('No valid columns provided for TRANSAKSI insert.');
   }
 
@@ -370,6 +372,9 @@ export function executeUpdateTransaksi(db: Database, params: Record<string, unkn
 
       const assignments: string[] = [];
       const bind: DeltaBindValue[] = [];
+      // attachment is a flag here: true = waiting for a (new) file; false = leave it as is.
+      if (partialFields.attachment === true) partialFields.attachment = 'uploading';
+      else if (partialFields.attachment === false) delete partialFields.attachment;
       for (const col of TRANSAKSI_UPDATE_COLUMNS) {
         if (Object.hasOwn(partialFields, col) && partialFields[col] !== undefined) {
           assignments.push(`${col} = ?`);
@@ -382,6 +387,8 @@ export function executeUpdateTransaksi(db: Database, params: Record<string, unkn
         continue;
       }
 
+      assignments.push('updated_at = ?');
+      bind.push(nowStamp());
       bind.push(normalizeColumnValue('id', id));
       const sql = `UPDATE TRANSAKSI SET ${assignments.join(', ')} WHERE id = ?`;
       const res = runStmt(db, sql, bind);
@@ -406,6 +413,36 @@ export function executeUpdateTransaksi(db: Database, params: Record<string, unkn
     },
     ops
   };
+}
+
+export function attachmentUploadUrl(appUrl: string, id: unknown): string {
+  return `${appUrl.replace(/\/+$/, '')}/#/attachment?id=${encodeURIComponent(String(id))}`;
+}
+
+/**
+ * Rows still waiting for a receipt (attachment = 'uploading') get a link to the app's upload
+ * page: catat/update results gain `uploads`, get_transaksi rows gain `upload_url`.
+ */
+export function addUploadLinks(db: Database, toolName: string, result: unknown, appUrl: string): void {
+  if (!appUrl || !result || typeof result !== 'object') return;
+  const res = result as { ids?: unknown[]; data?: Array<Record<string, unknown>>; uploads?: unknown };
+  if (toolName === 'get_transaksi') {
+    for (const row of res.data || []) {
+      if (row.attachment === 'uploading') row.upload_url = attachmentUploadUrl(appUrl, row.id);
+    }
+    return;
+  }
+  if (toolName !== 'catat_transaksi' && toolName !== 'update_transaksi') return;
+  const ids = (res.ids || (res.data || []).map((r) => r.id)).map(Number).filter(Number.isFinite);
+  if (ids.length === 0) return;
+  const rows = queryAll(
+    db,
+    `SELECT id, barang FROM TRANSAKSI WHERE attachment = 'uploading' AND id IN (${ids.map(() => '?').join(',')})`,
+    ids
+  );
+  if (rows.length > 0) {
+    res.uploads = rows.map((r) => ({ id: r.id, barang: r.barang, upload_url: attachmentUploadUrl(appUrl, r.id) }));
+  }
 }
 
 export function executeGetKelompok(db: Database): unknown {
@@ -482,6 +519,7 @@ ATURAN BISNIS PENTING DARI SYSTEM PROMPT (aruslog://system_prompt):
   - Penjualan: Pengeluaran (rekening Harta, harta=true) + Pemasukan (rekening uang).
   - DILARANG: harta=true pada Pengeluaran rekening uang biasa. DILARANG: Pindah Buku untuk Harta.
 4. ATURAN ATTACHMENT:
+  - Jika hasil tool berisi "uploads", tampilkan setiap upload_url sebagai link agar user mengunggah struknya.
   - FALSE (default / x): Pengeluaran rutin/kecil (makanan, ojek, topup, belanja harian).
   - TRUE (✓): Barang eksklusif/bernilai signifikan (gadget, elektronik, furniture, aset mahal, faktur/nota resmi) untuk bukti/garansi.
 5. NOMINAL & DISKON:

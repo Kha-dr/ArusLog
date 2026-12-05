@@ -14,12 +14,14 @@ import {
 } from './tools/rekening.js';
 import {
   getSqlJs,
+  markDeltaApplied,
   replayDeltas,
   setSqlWasmModule,
   type McpToolDefinition
 } from './tools/sqlite.js';
 import {
   executeCatatTransaksi,
+  addUploadLinks,
   executeGetKelompok,
   executeGetTransaksi,
   executeUpdateTransaksi,
@@ -53,7 +55,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
 export async function callMcpTool(
   toolName: string,
   args: Record<string, unknown>,
-  accessToken: string
+  accessToken: string,
+  appUrl = ''
 ): Promise<unknown> {
   const knownTool = MCP_TOOLS.some((t) => t.name === toolName);
   if (!knownTool) {
@@ -66,7 +69,7 @@ export async function callMcpTool(
 
   try {
     initSchemaStatements(db);
-    replayDeltas(db, loaded.deltas);
+    replayDeltas(db, loaded.deltas, loaded.snapshot.modifiedTime);
 
     let result: unknown;
     let ops: DeltaOp[] = [];
@@ -120,6 +123,10 @@ export async function callMcpTool(
         throw new Error(`Unknown tool: ${toolName}`);
     }
 
+    // Upload links point at the PWA: APP_URL if set, else the address the PWA itself
+    // recorded on the Drive snapshot (works for any self-hosted server/PWA pair).
+    addUploadLinks(db, toolName, result, appUrl || loaded.snapshot.appUrl || '');
+
     if (
       MUTATING_TOOLS.has(toolName) &&
       typeof result === 'object' &&
@@ -128,6 +135,8 @@ export async function callMcpTool(
       ops.length > 0
     ) {
       const uploadedDelta = await uploadDeltaFile(accessToken, ops);
+      // Record our own delta so a compacted snapshot knows it already contains it.
+      markDeltaApplied(db, uploadedDelta.payload.id);
       if (loaded.deltas.length + 1 >= COMPACT_THRESHOLD) {
         const deltaFileIds = [...loaded.deltas.map((d) => d.fileId), uploadedDelta.fileId];
         await compactSnapshotToDrive(

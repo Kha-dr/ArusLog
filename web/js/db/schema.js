@@ -114,13 +114,24 @@ export const SCHEMA_STATEMENTS = [
 
 export const SCHEMA_SQL = SCHEMA_STATEMENTS.join('\n\n');
 
-export const LATEST_SCHEMA_VERSION = 3;
+export const LATEST_SCHEMA_VERSION = 5;
 
 const PENGATURAN_TABLE_SQL = `CREATE TABLE IF NOT EXISTS PENGATURAN (
   kunci TEXT PRIMARY KEY,
   nilai TEXT,
   updated_at TEXT
 );`;
+
+const SYNC_APPLIED_TABLE_SQL = `CREATE TABLE IF NOT EXISTS SYNC_APPLIED (
+  delta_id TEXT PRIMARY KEY,
+  applied_at TEXT DEFAULT (datetime('now'))
+);`;
+
+// Tables that gain `updated_at` in migration 5, and the column used to backfill it.
+const UPDATED_AT_BACKFILL = [
+  ['REKENING', 'tgl_dibuat'],
+  ['TRANSAKSI', 'created_at']
+];
 
 export function getUserVersion(db) {
   const rows = db.exec({
@@ -171,6 +182,33 @@ export const MIGRATIONS = [
     name: 'pengaturan_table',
     up(db) {
       db.exec(PENGATURAN_TABLE_SQL);
+    }
+  },
+  {
+    // Which sync deltas this database already contains. Lives inside the DB so every
+    // snapshot/backup carries it: replay is exactly-once and copies can be compared.
+    // Keep in sync with mcp-server/src/schema.ts.
+    version: 4,
+    name: 'sync_applied_table',
+    up(db) {
+      db.exec(SYNC_APPLIED_TABLE_SQL);
+    }
+  },
+  {
+    // Per-row last-edit time, so merging two copies can keep the newer edit of a row.
+    // Keep in sync with mcp-server/src/schema.ts.
+    version: 5,
+    name: 'updated_at_columns',
+    up(db) {
+      for (const [table, fallback] of UPDATED_AT_BACKFILL) {
+        const columns = db.exec({ sql: `PRAGMA table_info(${table})`, rowMode: 'object', returnValue: 'resultRows' });
+        if (!(columns || []).some((col) => col.name === 'updated_at')) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN updated_at TEXT;`);
+          db.exec(`UPDATE ${table} SET updated_at = ${fallback};`);
+        }
+      }
+      db.exec('DROP VIEW IF EXISTS REKENING_SALDO;');
+      db.exec(REKENING_SALDO_VIEW_SQL);
     }
   }
 ];
