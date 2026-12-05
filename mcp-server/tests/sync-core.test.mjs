@@ -92,3 +92,22 @@ test('newRecordId is 13 digits, safe, and strictly increasing', () => {
   assert.equal(String(ids[0]).length, 13);
   assert.ok(Number.isSafeInteger(ids.at(-1)));
 });
+
+test('rows waiting for a receipt get an upload link; others do not', async () => {
+  const { executeCatatTransaksi, executeGetTransaksi, addUploadLinks } = await import('../.test-dist/tools/transaksi.js');
+  const db = freshDb();
+  const base = { jenis_transaksi: 'Pengeluaran', nominal: 1000, kuantitas: 1, tanggal: '2026-12-05' };
+  const { result } = executeCatatTransaksi(db, {
+    data: [
+      { ...base, barang: 'Laptop', attachment: true },
+      { ...base, barang: 'Nasi' }
+    ]
+  });
+  addUploadLinks(db, 'catat_transaksi', result, 'https://arl.example/');
+  assert.equal(result.uploads.length, 1);
+  assert.equal(result.uploads[0].upload_url, `https://arl.example/#/attachment?id=${result.ids[0]}`);
+
+  const list = executeGetTransaksi(db, {});
+  addUploadLinks(db, 'get_transaksi', list, 'https://arl.example');
+  assert.deepEqual(list.data.filter((r) => r.upload_url).map((r) => r.barang), ['Laptop']);
+});

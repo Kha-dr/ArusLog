@@ -21,6 +21,7 @@ import {
 } from './tools/sqlite.js';
 import {
   executeCatatTransaksi,
+  addUploadLinks,
   executeGetKelompok,
   executeGetTransaksi,
   executeUpdateTransaksi,
@@ -54,7 +55,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
 export async function callMcpTool(
   toolName: string,
   args: Record<string, unknown>,
-  accessToken: string
+  accessToken: string,
+  appUrl = ''
 ): Promise<unknown> {
   const knownTool = MCP_TOOLS.some((t) => t.name === toolName);
   if (!knownTool) {
@@ -120,6 +122,10 @@ export async function callMcpTool(
       default:
         throw new Error(`Unknown tool: ${toolName}`);
     }
+
+    // Upload links point at the PWA: APP_URL if set, else the address the PWA itself
+    // recorded on the Drive snapshot (works for any self-hosted server/PWA pair).
+    addUploadLinks(db, toolName, result, appUrl || loaded.snapshot.appUrl || '');
 
     if (
       MUTATING_TOOLS.has(toolName) &&

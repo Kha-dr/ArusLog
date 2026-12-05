@@ -287,6 +287,10 @@ function buildMultipartBody({ fileId = null, name, mimeType, blobOrBytes }) {
       : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const boundary = `aruslog_${randomSuffix}`;
   const metadata = fileId ? { name, mimeType } : { name, mimeType, parents: ['appDataFolder'] };
+  // Tell the (stateless, maybe self-hosted) MCP server where this PWA lives, for upload links.
+  if (name === DRIVE_DB_FILENAME && typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+    metadata.appProperties = { appUrl: `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`.replace(/\/+$/, '') };
+  }
 
   const headerPart =
     `--${boundary}\r\n` +
@@ -1083,6 +1087,7 @@ async function flushPendingDeltas() {
  */
 export async function syncNow() {
   const flushed = await flushPendingDeltas();
+  await retryPendingAttachments().catch(() => {});
   if (flushed?.status === 'compacted' || flushed?.status === 'saved') return flushed;
   return pullIfNewer();
 }
@@ -1401,26 +1406,66 @@ export async function uploadAttachment(filename, blob) {
   touchAttachmentCache(savedName);
   await saveAttachmentToLocalDir(savedName, finalBlob).catch(() => {});
 
-  if (isSignedIn() && isOnline()) {
-    const driveName = `att_${savedName}`;
-    const uploadMimeType = savedName.toLowerCase().endsWith('.gz')
-      ? 'application/gzip'
-      : finalBlob?.type || 'application/octet-stream';
-    try {
-      const existing = await findFile(driveName);
-      await uploadMultipart({
-        fileId: existing?.id || null,
-        name: driveName,
-        mimeType: uploadMimeType,
-        blobOrBytes: finalBlob
-      });
-      pruneAttachmentCache().catch(() => {});
-    } catch {
-      // Local OPFS/IDB save already succeeded; Drive upload failure is non-fatal
-    }
+  // Saved locally either way; if Drive can't take it now, queue it so syncNow() retries.
+  if (await pushAttachmentToDrive(savedName, finalBlob)) {
+    pruneAttachmentCache().catch(() => {});
+  } else {
+    setPendingAttachments([...new Set([...getPendingAttachments(), savedName])]);
   }
 
   return savedName;
+}
+
+const STORAGE_KEY_PENDING_ATTACHMENTS = 'aruslog_pending_attachments';
+
+function getPendingAttachments() {
+  try {
+    const list = JSON.parse(getStorageItem(STORAGE_KEY_PENDING_ATTACHMENTS) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPendingAttachments(list) {
+  if (list.length) setStorageItem(STORAGE_KEY_PENDING_ATTACHMENTS, JSON.stringify(list));
+  else removeStorageItem(STORAGE_KEY_PENDING_ATTACHMENTS);
+  updateStatus('', 'secondary'); // refresh the "N belum tersinkron" count
+}
+
+/** Attachments saved on this device that haven't reached Drive yet. */
+export function getPendingAttachmentCount() {
+  return getPendingAttachments().length;
+}
+
+async function pushAttachmentToDrive(savedName, blob) {
+  if (!isSignedIn() || !isOnline()) return false;
+  try {
+    const driveName = `att_${savedName}`;
+    const existing = await findFile(driveName);
+    await uploadMultipart({
+      fileId: existing?.id || null,
+      name: driveName,
+      mimeType: savedName.toLowerCase().endsWith('.gz') ? 'application/gzip' : blob?.type || 'application/octet-stream',
+      blobOrBytes: blob
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Retry queued attachment uploads (called from syncNow). */
+export async function retryPendingAttachments() {
+  const pending = getPendingAttachments();
+  if (!pending.length || !isSignedIn() || !isOnline()) return;
+  const left = [];
+  for (const name of pending) {
+    const blob = await readAttachment(name).catch(() => null);
+    if (!blob) continue; // gone from this device: nothing left to upload
+    if (!(await pushAttachmentToDrive(name, blob))) left.push(name);
+  }
+  setPendingAttachments(left);
 }
 
 function getAttachmentCacheMap() {
@@ -1454,7 +1499,8 @@ export async function pruneAttachmentCache({ forceAll = false } = {}) {
     return { deleted: 0, remaining: 0, skipped: true };
   }
 
-  const files = await listAttachments();
+  const pendingSet = new Set(getPendingAttachments());
+  const files = (await listAttachments()).filter((name) => !pendingSet.has(name));
   if (forceAll) {
     for (const name of files) {
       await deleteAttachment(name);
@@ -1570,7 +1616,7 @@ export async function downloadAttachment(filename) {
 
 /**
  * Return current Google Drive sync status metadata.
- * @returns {{ configured: boolean, signedIn: boolean, dirty: boolean, lastSyncedAt: string | null, fileId: string | null, pendingDeltas: number }}
+ * @returns {{ configured: boolean, signedIn: boolean, dirty: boolean, lastSyncedAt: string | null, fileId: string | null, pendingDeltas: number, pendingAttachments: number }}
  */
 export function getSyncState() {
   return {
@@ -1579,6 +1625,7 @@ export function getSyncState() {
     dirty: getStorageItem(STORAGE_KEY_DIRTY) === '1',
     lastSyncedAt: getSnapshotTime() || null,
     fileId: getStorageItem(STORAGE_KEY_FILE_ID) || null,
-    pendingDeltas: getPendingDeltas().length
+    pendingDeltas: getPendingDeltas().length,
+    pendingAttachments: getPendingAttachments().length
   };
 }

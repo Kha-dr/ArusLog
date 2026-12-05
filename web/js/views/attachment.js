@@ -1,38 +1,11 @@
-import { escapeHtml } from '../utils.js';
+import { escapeHtml, formatRecordId } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
-import { uploadAttachment } from '../sync/gdrive.js';
+import * as gdrive from '../sync/gdrive.js';
+import { attachFilesToTransaksi, parseAttachmentList } from '../components/attach-upload.js';
 
 export const title = 'Unggah Lampiran';
 
 let abortController = null;
-
-function parseAttachmentList(raw) {
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw.filter((x) => x && x !== 'uploading').map(String);
-  const str = String(raw).trim();
-  if (!str || str === 'uploading') return [];
-  if (str.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(str);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((x) => x && x !== 'uploading').map(String);
-      }
-    } catch {
-      // Fallback to single filename string
-    }
-  }
-  return [str];
-}
-
-function generateAttachmentFilename(originalName) {
-  const cleaned =
-    String(originalName || 'file')
-      .trim()
-      .replace(/[^a-zA-Z0-9._-]/g, '_') || 'file';
-  const ts = Date.now();
-  const rand = Math.random().toString(36).slice(2, 7);
-  return `${ts}_${rand}_${cleaned}`;
-}
 
 function renderErrorCard(container, message) {
   container.innerHTML = /*html*/ `
@@ -65,15 +38,26 @@ export async function mount(container, params = new URLSearchParams()) {
     return;
   }
 
-  const tx = await transaksiModel.getById(txId);
+  let tx = await transaksiModel.getById(txId);
+  // Opened from an MCP link before this device synced: pull from Drive, then look again.
+  if (!tx && gdrive.isSignedIn()) {
+    await gdrive.syncNow().catch(() => {});
+    tx = await transaksiModel.getById(txId);
+  }
   if (signal.aborted) return;
 
   if (!tx) {
-    renderErrorCard(container, `Transaksi #${txId} tidak ditemukan.`);
+    renderErrorCard(
+      container,
+      gdrive.isSignedIn()
+        ? `Transaksi #${txId} tidak ditemukan.`
+        : `Transaksi #${txId} belum ada di perangkat ini. Masuk Google Drive dulu agar data tersinkron.`
+    );
     return;
   }
+  const existingFiles = parseAttachmentList(tx.attachment);
 
-  const formattedId = String(tx.id).padStart(4, '0');
+  const formattedId = formatRecordId(tx.id);
 
   container.innerHTML = /*html*/ `
     <div class="container d-flex align-items-center justify-content-center py-5">
@@ -87,14 +71,22 @@ export async function mount(container, params = new URLSearchParams()) {
             <p class="text-secondary small mb-4">Transaksi #${escapeHtml(formattedId)} &bull; ${escapeHtml(tx.barang || '')}</p>
 
             <div id="upload-alert" class="alert alert-danger py-2 px-3 small mb-3 text-start d-none"></div>
+            ${
+              existingFiles.length
+                ? /*html*/ `<div class="alert alert-warning py-2 px-3 small mb-3 text-start">
+                    <i class="fas fa-exclamation-triangle me-1"></i> Lampiran sudah diunggah (${existingFiles.length} file):
+                    <div class="text-break mt-1">${existingFiles.map((f) => escapeHtml(f)).join('<br>')}</div>
+                  </div>`
+                : ''
+            }
 
             <form id="upload-form">
               <input type="file" class="form-control d-none" accept="image/*,application/pdf" id="attachment" multiple />
               <label for="attachment" class="btn btn-primary w-100" id="select-btn">
-                <i class="fas fa-images me-1"></i> Pilih &amp; Unggah File
+                <i class="fas fa-images me-1"></i> ${existingFiles.length ? 'Tambah lagi' : 'Pilih &amp; Unggah File'}
               </label>
             </form>
-            <a href="#/transactions?id=${encodeURIComponent(tx.id)}" class="btn btn-outline-secondary btn-sm w-100 mt-3">Kembali</a>
+            <a href="#/transactions?id=${encodeURIComponent(tx.id)}" class="btn btn-outline-secondary btn-sm w-100 mt-3">${existingFiles.length ? 'Lihat Transaksi' : 'Kembali'}</a>
           </div>
 
           <div id="success-section" class="d-none">
@@ -104,6 +96,9 @@ export async function mount(container, params = new URLSearchParams()) {
             <h1 class="h4 card-title fw-bold mb-3">Upload Berhasil!</h1>
             <div class="alert alert-success py-2 px-3 small mb-3 text-start">
               <i class="fas fa-info-circle me-1"></i> Lampiran tersimpan untuk Transaksi #${escapeHtml(formattedId)}.
+            </div>
+            <div id="offline-note" class="alert alert-secondary py-2 px-3 small mb-3 text-start d-none">
+              Tersimpan di perangkat, akan diunggah ke Drive saat online.
             </div>
             <a href="#/transactions?id=${encodeURIComponent(tx.id)}" class="btn btn-primary w-100">Lihat Transaksi</a>
             <a href="#/transactions" class="btn btn-outline-secondary btn-sm w-100 mt-2">Buka ArusLog</a>
@@ -118,6 +113,7 @@ export async function mount(container, params = new URLSearchParams()) {
   const uploadAlert = container.querySelector('#upload-alert');
   const uploadSection = container.querySelector('#upload-section');
   const successSection = container.querySelector('#success-section');
+  const offlineNote = container.querySelector('#offline-note');
 
   fileInput?.addEventListener(
     'change',
@@ -131,38 +127,8 @@ export async function mount(container, params = new URLSearchParams()) {
       uploadAlert?.classList.add('d-none');
 
       try {
-        const uploadedNames = [];
-        for (const file of files) {
-          const targetName = generateAttachmentFilename(file.name);
-          const savedName = await uploadAttachment(targetName, file);
-          uploadedNames.push(savedName);
-        }
-
-        const existing = parseAttachmentList(tx.attachment);
-        const merged = [...existing, ...uploadedNames];
-        const attachmentValue = merged.length === 0 ? null : merged.length === 1 ? merged[0] : JSON.stringify(merged);
-
-        await transaksiModel.updateTransaksi(tx.id, {
-          jenis_transaksi: tx.jenis_transaksi,
-          harta: Boolean(tx.harta),
-          rutin: Boolean(tx.rutin),
-          barang: tx.barang,
-          kelompok: tx.kelompok ?? null,
-          rekening_sumber: tx.rekening_sumber ?? null,
-          rekening_masuk: tx.rekening_masuk ?? null,
-          nominal: Number(tx.nominal ?? 0),
-          nominal_asing: Number(tx.nominal_asing ?? 0),
-          kuantitas: Number(tx.kuantitas ?? 1),
-          penyusutan_bunga: Number(tx.penyusutan_bunga ?? 0),
-          tanggal: tx.tanggal,
-          relasi_transaksi: tx.relasi_transaksi ?? null,
-          attachment: attachmentValue,
-          keterangan: tx.keterangan ?? null,
-          review: tx.review ?? null
-        });
-
-        window.dispatchEvent(new CustomEvent('aruslog:db-updated', { detail: { source: 'attachment', id: tx.id } }));
-
+        await attachFilesToTransaksi(tx.id, files);
+        if (offlineNote) offlineNote.classList.toggle('d-none', gdrive.getPendingAttachmentCount() === 0);
         if (signal.aborted) return;
         uploadSection?.classList.add('d-none');
         successSection?.classList.remove('d-none');

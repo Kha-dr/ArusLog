@@ -1135,7 +1135,7 @@ export async function mount(container, params = new URLSearchParams()) {
             const attachments = parseAttachmentList(row.attachment);
             const attachBadge =
               row.attachment === 'uploading'
-                ? '<span class="badge bg-warning text-dark me-1"><i class="fas fa-upload"></i></span>'
+                ? /*html*/ `<a href="#/attachment?id=${encodeURIComponent(row.id)}" class="badge bg-warning text-dark me-1 text-decoration-none" title="Perlu struk" aria-label="Perlu struk: unggah lampiran"><i class="fas fa-upload" aria-hidden="true"></i> Perlu struk</a>`
                 : attachments.length > 1
                   ? /*html*/ `<span class="badge bg-warning text-dark me-1"><i class="fas fa-paperclip"></i> ${attachments.length}</span>`
                   : attachments.length === 1

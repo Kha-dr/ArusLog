@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   './js/components/skeleton.js',
   './js/components/nav-sheet.js',
   './js/components/pull-refresh.js',
+  './js/components/attach-upload.js',
   './js/db/schema.js',
   './js/db/worker.js',
   './js/db/client.js',
