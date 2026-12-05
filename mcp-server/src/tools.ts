@@ -14,6 +14,7 @@ import {
 } from './tools/rekening.js';
 import {
   getSqlJs,
+  markDeltaApplied,
   replayDeltas,
   setSqlWasmModule,
   type McpToolDefinition
@@ -66,7 +67,7 @@ export async function callMcpTool(
 
   try {
     initSchemaStatements(db);
-    replayDeltas(db, loaded.deltas);
+    replayDeltas(db, loaded.deltas, loaded.snapshot.modifiedTime);
 
     let result: unknown;
     let ops: DeltaOp[] = [];
@@ -128,6 +129,8 @@ export async function callMcpTool(
       ops.length > 0
     ) {
       const uploadedDelta = await uploadDeltaFile(accessToken, ops);
+      // Record our own delta so a compacted snapshot knows it already contains it.
+      markDeltaApplied(db, uploadedDelta.payload.id);
       if (loaded.deltas.length + 1 >= COMPACT_THRESHOLD) {
         const deltaFileIds = [...loaded.deltas.map((d) => d.fileId), uploadedDelta.fileId];
         await compactSnapshotToDrive(

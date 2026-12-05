@@ -55,6 +55,22 @@ export function getSqlJs(): Promise<SqlJsStatic> {
   return sqlPromise!;
 }
 
+// Record IDs must be unique across devices (see web/js/db/ids.js, keep in sync): deltas from
+// the phone and this server replay in different orders, so AUTOINCREMENT would diverge.
+const ID_EPOCH_MS = Date.UTC(2024, 0, 1);
+let lastRecordId = 0;
+
+/** UTC "YYYY-MM-DD HH:MM:SS" for `updated_at` (see web/js/db/ids.js nowStamp, keep in sync). */
+export function nowStamp(): string {
+  return new Date().toISOString().replace('T', ' ').slice(0, 19);
+}
+
+export function newRecordId(): number {
+  const candidate = (Date.now() - ID_EPOCH_MS) * 100 + Math.floor(Math.random() * 100);
+  lastRecordId = Math.max(candidate, lastRecordId + 1);
+  return lastRecordId;
+}
+
 export function queryAll(
   db: Database,
   sql: string,
@@ -96,10 +112,41 @@ function normalizeReplayBindValue(value: unknown): SqlValue {
   return String(value);
 }
 
-export function replayDeltas(db: Database, deltas: LoadedDelta[]): void {
+const EXPLICIT_ID_INSERT_RE = /^\s*INSERT\s+INTO\s+\w+\s*\(\s*id\s*,/i;
+
+export function deltaIdFromName(name: string): string {
+  return /^delta_(.+)\.json$/.exec(name)?.[1] ?? name;
+}
+
+export function markDeltaApplied(db: Database, deltaId: string): void {
+  db.run('INSERT OR IGNORE INTO SYNC_APPLIED (delta_id) VALUES (?)', [deltaId]);
+}
+
+/**
+ * Apply each delta not yet recorded in SYNC_APPLIED, recording it in the same transaction,
+ * so every delta lands exactly once.
+ * Legacy snapshots predate SYNC_APPLIED (table empty): deltas older than the snapshot were
+ * already folded in, so they are only marked as applied — the old time-based rule, used once.
+ */
+export function replayDeltas(
+  db: Database,
+  deltas: LoadedDelta[],
+  snapshotModifiedTime: string | null = null
+): void {
+  const applied = new Set(
+    queryAll(db, 'SELECT delta_id FROM SYNC_APPLIED').map((r) => String(r.delta_id))
+  );
+  const legacySnapshotMs =
+    applied.size === 0 && snapshotModifiedTime ? Date.parse(snapshotModifiedTime) : NaN;
+
   for (const delta of deltas) {
+    const deltaId = deltaIdFromName(delta.name);
+    if (applied.has(deltaId)) continue;
+
     const ops = delta.payload?.ops;
-    if (!Array.isArray(ops) || ops.length === 0) {
+    const deltaMs = delta.modifiedTime ? Date.parse(delta.modifiedTime) : NaN;
+    if (!Array.isArray(ops) || ops.length === 0 || deltaMs < legacySnapshotMs) {
+      markDeltaApplied(db, deltaId);
       continue;
     }
 
@@ -121,8 +168,16 @@ export function replayDeltas(db: Database, deltas: LoadedDelta[]): void {
           }
           bind[op.relasiParamIndex as number] = target.lastInsertRowid;
         }
-        results.push(runStmt(db, op.sql, bind));
+        // Safety net for copies that diverged outside sync: an explicit-id insert whose row
+        // already exists is skipped, and reports that id so relative references resolve.
+        if (EXPLICIT_ID_INSERT_RE.test(op.sql)) {
+          const res = runStmt(db, op.sql.replace(/^\s*INSERT\s+INTO/i, 'INSERT OR IGNORE INTO'), bind);
+          results.push({ lastInsertRowid: Number(bind[0]), changes: res.changes });
+        } else {
+          results.push(runStmt(db, op.sql, bind));
+        }
       }
+      markDeltaApplied(db, deltaId);
       db.run('COMMIT');
     } catch (err) {
       try {
@@ -138,11 +193,6 @@ export function replayDeltas(db: Database, deltas: LoadedDelta[]): void {
 export function formatDBDate(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-export function formatLocalDateTime(date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${formatDBDate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 export function toNullableNumber(val: unknown): number | null {

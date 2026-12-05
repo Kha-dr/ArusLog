@@ -115,13 +115,23 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 
 export const SCHEMA_SQL = SCHEMA_STATEMENTS.join('\n\n');
 
-export const LATEST_SCHEMA_VERSION = 3;
+export const LATEST_SCHEMA_VERSION = 5;
 
 const PENGATURAN_TABLE_SQL = `CREATE TABLE IF NOT EXISTS PENGATURAN (
   kunci TEXT PRIMARY KEY,
   nilai TEXT,
   updated_at TEXT
 );`;
+
+const SYNC_APPLIED_TABLE_SQL = `CREATE TABLE IF NOT EXISTS SYNC_APPLIED (
+  delta_id TEXT PRIMARY KEY,
+  applied_at TEXT DEFAULT (datetime('now'))
+);`;
+
+const UPDATED_AT_BACKFILL: ReadonlyArray<[string, string]> = [
+  ['REKENING', 'tgl_dibuat'],
+  ['TRANSAKSI', 'created_at']
+];
 
 export interface SchemaMigration {
   version: number;
@@ -189,6 +199,34 @@ export const MIGRATIONS: readonly SchemaMigration[] = [
     name: 'pengaturan_table',
     up(db: Database): void {
       db.exec(PENGATURAN_TABLE_SQL);
+    }
+  },
+  {
+    // Which sync deltas this database already contains. Lives inside the DB so every
+    // snapshot/backup carries it: replay is exactly-once and copies can be compared.
+    version: 4,
+    name: 'sync_applied_table',
+    up(db: Database): void {
+      db.exec(SYNC_APPLIED_TABLE_SQL);
+    }
+  },
+  {
+    // Per-row last-edit time, so merging two copies can keep the newer edit of a row.
+    // Keep in sync with web/js/db/schema.js.
+    version: 5,
+    name: 'updated_at_columns',
+    up(db: Database): void {
+      for (const [table, fallback] of UPDATED_AT_BACKFILL) {
+        const info = db.exec(`PRAGMA table_info(${table})`);
+        const nameIdx = info[0]?.columns.indexOf('name') ?? 1;
+        const hasColumn = (info[0]?.values ?? []).some((row) => row[nameIdx] === 'updated_at');
+        if (!hasColumn) {
+          db.exec(`ALTER TABLE ${table} ADD COLUMN updated_at TEXT;`);
+          db.exec(`UPDATE ${table} SET updated_at = ${fallback};`);
+        }
+      }
+      db.exec('DROP VIEW IF EXISTS REKENING_SALDO;');
+      db.exec(REKENING_SALDO_VIEW_SQL);
     }
   }
 ];

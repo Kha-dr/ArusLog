@@ -19,7 +19,8 @@ const SESSION_KEY_TOKEN = 'aruslog_drive_access_token';
 const SESSION_KEY_EXPIRES_AT = 'aruslog_drive_token_expires_at';
 
 const COMPACT_THRESHOLD = 50;
-const AUTO_SAVE_DEBOUNCE_MS = 800;
+// Short: only batches a burst of writes (e.g. a multi-row save) into one delta upload.
+const AUTO_SAVE_DEBOUNCE_MS = 150;
 const TOKEN_REFRESH_BUFFER_MS = 15000;
 const ATTACHMENT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const ATTACHMENT_CACHE_MAX_ITEMS = 30;
@@ -133,30 +134,34 @@ function setSnapshotTime(modifiedTime) {
   removeStorageItem(STORAGE_KEY_MODIFIED_TIME_LEGACY);
 }
 
-function getAppliedDeltas() {
-  const raw = getStorageItem(STORAGE_KEY_APPLIED_DELTAS);
-  if (!raw) return new Set();
+// Which deltas this database already contains is stored inside it (SYNC_APPLIED), so every
+// snapshot and backup carries it. Writes to it are bookkeeping, not user changes:
+// enableAutoSave() keeps them out of the outgoing delta queue.
+async function getAppliedDeltas() {
+  const rows = await db.queryAll('SELECT delta_id FROM SYNC_APPLIED');
+  return new Set(rows.map((r) => String(r.delta_id)));
+}
+
+const MARK_APPLIED_SQL = 'INSERT OR IGNORE INTO SYNC_APPLIED (delta_id) VALUES (?)';
+
+async function markDeltasApplied(ids) {
+  if (ids.length === 0) return;
+  await db.transaction(ids.map((id) => ({ sql: MARK_APPLIED_SQL, bind: [String(id)] })));
+}
+
+function isBookkeepingOnly(event) {
+  const ops = Array.isArray(event?.ops) ? event.ops : [];
+  return ops.length > 0 && ops.every((op) => /\bSYNC_APPLIED\b/.test(op?.sql || ''));
+}
+
+/** Pre-SYNC_APPLIED bookkeeping (localStorage); read once to migrate an existing device. */
+function getLegacyAppliedDeltas() {
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+    const parsed = JSON.parse(getStorageItem(STORAGE_KEY_APPLIED_DELTAS) || '[]');
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
   } catch {
     return new Set();
   }
-}
-
-function saveAppliedDeltas(set) {
-  setStorageItem(STORAGE_KEY_APPLIED_DELTAS, JSON.stringify(Array.from(set)));
-}
-
-function addAppliedDelta(id) {
-  if (!id) return;
-  const set = getAppliedDeltas();
-  set.add(String(id));
-  saveAppliedDeltas(set);
-}
-
-function clearAppliedDeltas() {
-  removeStorageItem(STORAGE_KEY_APPLIED_DELTAS);
 }
 
 function getPendingDeltas() {
@@ -234,14 +239,28 @@ function extractDeltaIdFromName(name) {
   return match ? match[1] : null;
 }
 
-function isStrictlyOlderTime(aIso, bIso) {
-  if (!aIso || !bIso) return false;
-  const aMs = Date.parse(aIso);
-  const bMs = Date.parse(bIso);
-  if (Number.isFinite(aMs) && Number.isFinite(bMs)) {
-    return aMs < bMs;
-  }
-  return aIso < bIso;
+const EXPLICIT_ID_INSERT_RE = /^\s*INSERT\s+INTO\s+\w+\s*\(\s*id\s*,/i;
+
+/**
+ * Make remote ops safe to replay twice (a delta can reappear if a compaction failed to
+ * delete it): explicit-id inserts become INSERT OR IGNORE, and relative references to
+ * them are resolved to the explicit id up front, since an ignored insert reports no rowid.
+ * Mirrors replayDeltas() in mcp-server/src/tools/sqlite.ts.
+ */
+function toIdempotentOps(ops) {
+  return ops.map((op) => {
+    const next = { ...op, bind: Array.isArray(op.bind) ? [...op.bind] : [] };
+    const ref = Number.isInteger(op.relasiRefIndex) ? ops[op.relasiRefIndex] : null;
+    if (ref && EXPLICIT_ID_INSERT_RE.test(ref.sql) && Number.isInteger(op.relasiParamIndex)) {
+      next.bind[op.relasiParamIndex] = ref.bind[0];
+      delete next.relasiRefIndex;
+      delete next.relasiParamIndex;
+    }
+    if (EXPLICIT_ID_INSERT_RE.test(op.sql)) {
+      next.sql = op.sql.replace(/^\s*INSERT\s+INTO/i, 'INSERT OR IGNORE INTO');
+    }
+    return next;
+  });
 }
 
 function isValidDeltaPayload(delta) {
@@ -486,7 +505,7 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
               resolve({ signedIn: true, remoteFile });
               return;
             }
-            const syncResult = await pullIfNewer();
+            const syncResult = await syncNow();
             resolve(syncResult);
           } catch (err) {
             updateStatus('Error', 'danger');
@@ -539,7 +558,7 @@ export function signIn({ prompt = '', skipPull = false } = {}) {
             resolve({ signedIn: true, remoteFile });
             return;
           }
-          const syncResult = await pullIfNewer();
+          const syncResult = await syncNow();
           resolve(syncResult);
         } catch (err) {
           updateStatus('Error', 'danger');
@@ -747,25 +766,32 @@ export async function pullIfNewer({ force = false } = {}) {
 
     setSnapshotTime(remoteSnapshot.modifiedTime);
     setStorageItem(STORAGE_KEY_FILE_ID, remoteSnapshot.id);
-    clearAppliedDeltas();
     importedSnapshot = true;
   } else if (remoteSnapshot) {
     setStorageItem(STORAGE_KEY_FILE_ID, remoteSnapshot.id);
   }
 
-  const appliedSet = getAppliedDeltas();
+  const appliedSet = await getAppliedDeltas();
   let appliedDeltas = 0;
+
+  // Migration for databases that predate SYNC_APPLIED (empty table): treat deltas the old
+  // localStorage list recorded, or older than the snapshot, as already applied — once.
+  if (appliedSet.size === 0) {
+    const legacy = getLegacyAppliedDeltas();
+    const snapMs = Date.parse(getSnapshotTime() || '');
+    const alreadyIn = deltaFiles
+      .map((file) => ({ id: extractDeltaIdFromName(file.name), ms: Date.parse(file.modifiedTime || '') }))
+      .filter((d) => d.id && (legacy.has(d.id) || d.ms < snapMs))
+      .map((d) => d.id);
+    await markDeltasApplied(alreadyIn);
+    alreadyIn.forEach((id) => appliedSet.add(id));
+    removeStorageItem(STORAGE_KEY_APPLIED_DELTAS);
+  }
 
   for (const file of deltaFiles) {
     const deltaId = extractDeltaIdFromName(file.name);
+    // Apply every delta this DB doesn't contain yet, recording it in the same transaction.
     if (!deltaId || appliedSet.has(deltaId)) {
-      continue;
-    }
-    if (
-      importedSnapshot &&
-      remoteSnapshot?.modifiedTime &&
-      isStrictlyOlderTime(file.modifiedTime, remoteSnapshot.modifiedTime)
-    ) {
       continue;
     }
 
@@ -777,19 +803,14 @@ export async function pullIfNewer({ force = false } = {}) {
       throw new Error(`Format delta tidak valid pada ${file.name}`);
     }
 
-    if (delta.ops.length > 0) {
-      isPulling = true;
-      try {
-        await db.transaction(delta.ops);
-      } finally {
-        isPulling = false;
-      }
+    isPulling = true;
+    try {
+      await db.transaction([...toIdempotentOps(delta.ops), { sql: MARK_APPLIED_SQL, bind: [deltaId] }]);
+    } finally {
+      isPulling = false;
     }
 
-    const recordedId = delta.id ? String(delta.id) : deltaId;
-    appliedSet.add(recordedId);
     appliedSet.add(deltaId);
-    saveAppliedDeltas(appliedSet);
     appliedDeltas += 1;
   }
 
@@ -852,14 +873,22 @@ export async function saveToDrive({ force = false } = {}) {
     };
   }
 
+  // This replaces Drive with the local DB, so deltas present now are superseded: delete them
+  // after upload, otherwise they would be replayed on top of the new snapshot.
+  // They are also marked applied in the uploaded DB, so if a delete fails they're skipped.
+  const supersededDeltas = await listDeltaFiles();
+  await markDeltasApplied(supersededDeltas.map((file) => extractDeltaIdFromName(file.name)).filter(Boolean));
   const bytes = await db.exportDb();
-  const targetFileId = remote?.id || getStorageItem(STORAGE_KEY_FILE_ID) || null;
+  // Trust only what Drive returns now. A remembered file id can belong to another Google
+  // client's appDataFolder (e.g. after switching MCP server), where PATCH would fail.
+  const targetFileId = remote?.id || null;
   const uploaded = await uploadMultipart({
     fileId: targetFileId,
     name: DRIVE_DB_FILENAME,
     mimeType: 'application/x-sqlite3',
     blobOrBytes: bytes
   });
+  await Promise.all(supersededDeltas.map((file) => deleteDriveFile(file.id).catch(() => {})));
 
   setStorageItem(STORAGE_KEY_FILE_ID, uploaded.id);
   setSnapshotTime(uploaded.modifiedTime);
@@ -892,12 +921,26 @@ export function compactSnapshot() {
 
     updateStatus('Syncing...', 'info');
 
+    // Upload this device's pending changes before pulling: a pull may import the remote
+    // snapshot over the local DB. (Inline, not flushPendingDeltas(): we already hold the
+    // sync queue, and re-entering it would deadlock.)
+    const pending = getPendingDeltas();
+    if (pending.length > 0) {
+      const { id } = await uploadDelta(pending);
+      await markDeltasApplied([id]);
+      clearPendingDeltas();
+    }
     await pullIfNewer();
 
-    const deltasToDelete = await listDeltaFiles();
+    // Delete only deltas this device has applied (and so are in the snapshot being uploaded).
+    // One uploaded by another device after the pull above stays and is applied next time.
+    const applied = await getAppliedDeltas();
+    const deltasToDelete = (await listDeltaFiles()).filter((file) =>
+      applied.has(extractDeltaIdFromName(file.name))
+    );
     const remoteSnapshot = await findFile(DRIVE_DB_FILENAME);
     const bytes = await db.exportDb();
-    const targetFileId = remoteSnapshot?.id || getStorageItem(STORAGE_KEY_FILE_ID) || null;
+    const targetFileId = remoteSnapshot?.id || null;
 
     const uploaded = await uploadMultipart({
       fileId: targetFileId,
@@ -910,7 +953,6 @@ export function compactSnapshot() {
 
     setStorageItem(STORAGE_KEY_FILE_ID, uploaded.id);
     setSnapshotTime(uploaded.modifiedTime);
-    clearAppliedDeltas();
     clearPendingDeltas();
     removeStorageItem(STORAGE_KEY_DIRTY);
     updateStatus('Saved to Drive ✓', 'success');
@@ -945,7 +987,8 @@ async function flushPendingDeltas() {
 
     updateStatus('Syncing...', 'info');
     const { id } = await uploadDelta(pending);
-    addAppliedDelta(id);
+    // Our own changes are already in the local DB; record that so our next snapshot says so.
+    await markDeltasApplied([id]);
     clearPendingDeltas();
     removeStorageItem(STORAGE_KEY_DIRTY);
     updateStatus('Saved to Drive ✓', 'success');
@@ -957,15 +1000,66 @@ async function flushPendingDeltas() {
 
     return { status: 'flushed', deltaId: id, remoteDeltaCount: remoteDeltas.length };
   }).then(async (res) => {
-    if (res?.status === 'needs-compact' || (res === null && getStorageItem(STORAGE_KEY_DIRTY) === '1')) {
+    if (res?.status === 'needs-compact') {
       return compactSnapshot();
+    }
+    if (res === null && getStorageItem(STORAGE_KEY_DIRTY) === '1') {
+      return uploadAuthoritativeSnapshot();
     }
     return res;
   });
 }
 
+/**
+ * Two-way sync that never overwrites remote changes: upload only this device's pending
+ * deltas (or, when a full snapshot is required, compact — which pulls first), then pull
+ * deltas written elsewhere (e.g. by the MCP server).
+ * @returns {Promise<object>} the pull result, or the compaction result.
+ */
+export async function syncNow() {
+  const flushed = await flushPendingDeltas();
+  if (flushed?.status === 'compacted' || flushed?.status === 'saved') return flushed;
+  return pullIfNewer();
+}
+
+/**
+ * Merge Drive's data into this device, then make the merged result Drive's snapshot.
+ * Order matters: merge the snapshot, adopt its timestamp so the next pull doesn't import it
+ * over the merge, apply Drive's remaining deltas, then upload as the new truth.
+ * @returns {Promise<{ added: number, updated: number }>}
+ */
+export function mergeWithDrive() {
+  return runSerializedSync(async () => {
+    const remote = await findFile(DRIVE_DB_FILENAME);
+    let stats = { added: 0, updated: 0 };
+    if (remote) {
+      const bytes = await downloadFileBytes(remote.id);
+      isPulling = true; // our own upload below replaces auto-save's
+      try {
+        stats = await db.mergeDb(bytes);
+      } finally {
+        isPulling = false;
+      }
+      setSnapshotTime(remote.modifiedTime);
+      setStorageItem(STORAGE_KEY_FILE_ID, remote.id);
+      await pullIfNewer();
+    }
+    await saveToDrive({ force: true });
+    return stats;
+  });
+}
+
+/**
+ * Upload the local DB as the new snapshot without pulling first. Used after a restore/import
+ * or reset (changes no delta can express), where local is authoritative: pulling first would
+ * import the remote snapshot over the user's restore.
+ */
+function uploadAuthoritativeSnapshot() {
+  return runSerializedSync(() => saveToDrive({ force: true }));
+}
+
 function requiresFullSnapshot(event) {
-  if (event?.type === 'importDb') {
+  if (event?.type === 'importDb' || event?.type === 'mergeDb') {
     return true;
   }
   const ops = Array.isArray(event?.ops) ? event.ops : [];
@@ -978,7 +1072,7 @@ function requiresFullSnapshot(event) {
 export function enableAutoSave() {
   if (!autoSaveUnsubscribe) {
     autoSaveUnsubscribe = db.onWrite((event) => {
-      if (isPulling) return;
+      if (isPulling || isBookkeepingOnly(event)) return;
 
       if (autoSaveTimer) {
         clearTimeout(autoSaveTimer);
@@ -996,7 +1090,7 @@ export function enableAutoSave() {
           return;
         }
 
-        compactSnapshot().catch(() => {
+        uploadAuthoritativeSnapshot().catch(() => {
           if (!isOnline()) {
             updateStatus('Offline (Pending)', 'warning');
           }
@@ -1036,8 +1130,7 @@ export function enableAutoSave() {
 
       updateStatus('Syncing...', 'info');
       try {
-        await flushPendingDeltas();
-        await pullIfNewer();
+        await syncNow();
       } catch {
         if (!isOnline()) {
           updateStatus('Offline (Pending)', 'warning');

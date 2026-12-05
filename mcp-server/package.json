@@ -9,7 +9,7 @@
     "deploy": "wrangler deploy",
     "start:docker": "bun run src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node --test tests/mcp-e2e.test.mjs"
+    "test": "tsc -p tsconfig.test.json && node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
     "sql.js": "^1.12.0"

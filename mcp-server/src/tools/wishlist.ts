@@ -1,7 +1,8 @@
 import { type Database } from 'sql.js';
 import { type DeltaBindValue } from '../gdrive.js';
 import {
-  formatLocalDateTime,
+  nowStamp,
+  newRecordId,
   queryAll,
   runStmt,
   type McpToolDefinition,
@@ -13,8 +14,7 @@ const WISHLIST_INSERT_COLUMNS = [
   'harga_estimasi',
   'link',
   'catatan',
-  'created_at',
-  'updated_at'
+  'created_at'
 ] as const;
 
 const WISHLIST_UPDATE_COLUMNS = ['nama', 'harga_estimasi', 'link', 'catatan'] as const;
@@ -52,9 +52,9 @@ export function executeAddWishlist(db: Database, params: Record<string, unknown>
     catatan: params.catatan ?? null
   };
 
-  const cols: string[] = [];
-  const placeholders: string[] = [];
-  const bind: DeltaBindValue[] = [];
+  const cols: string[] = ['id', 'updated_at'];
+  const placeholders: string[] = ['?', '?'];
+  const bind: DeltaBindValue[] = [newRecordId(), nowStamp()];
 
   for (const col of WISHLIST_INSERT_COLUMNS) {
     if (Object.hasOwn(data, col) && data[col] !== undefined) {
@@ -100,7 +100,7 @@ export function executeUpdateWishlist(db: Database, params: Record<string, unkno
   }
 
   assignments.push('updated_at = ?');
-  bind.push(formatLocalDateTime());
+  bind.push(nowStamp());
   bind.push(normalizeBindValue(id));
 
   const sql = `UPDATE WISHLIST SET ${assignments.join(', ')} WHERE id = ?`;

@@ -130,6 +130,22 @@ async function importDb(uint8Array) {
   return res;
 }
 
+/** Merge another database file into the live DB (newer edit wins per row). */
+async function mergeDb(uint8Array) {
+  await init();
+  const copy = uint8Array instanceof Uint8Array ? uint8Array.slice() : new Uint8Array(uint8Array);
+  const res = await callWorker('mergeDb', [copy], [copy.buffer]);
+  notifyWrite({ type: 'mergeDb' });
+  return res;
+}
+
+/** SYNC_APPLIED delta ids inside a database file (null if it predates the table). */
+async function readSyncApplied(uint8Array) {
+  await init();
+  const copy = uint8Array instanceof Uint8Array ? uint8Array.slice() : new Uint8Array(uint8Array);
+  return callWorker('readSyncApplied', [copy], [copy.buffer]);
+}
+
 async function getStorageMode() {
   await init();
   return callWorker('getStorageMode');
@@ -153,6 +169,8 @@ export const db = {
   transaction,
   exportDb,
   importDb,
+  readSyncApplied,
+  mergeDb,
   getStorageMode,
   onWrite
 };

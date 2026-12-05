@@ -6,7 +6,8 @@ import {
   formatDBDate,
   showAlert,
   ensureSlimSelect,
-  ensurePdfJs
+  ensurePdfJs,
+  formatRecordId
 } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
@@ -248,7 +249,7 @@ export async function mount(container, params = new URLSearchParams()) {
           ? `
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
-            <i class="fas ${isSellHarta ? 'fa-hand-holding-dollar' : 'fa-pen-to-square'} me-1"></i>${isSellHarta ? `Jual Aset Harta #${escapeHtml(String(sellHartaTx.id).padStart(4, '0'))} (Sisa ${sellHartaSisaQty} Qty)` : `Edit Transaksi #${escapeHtml(String(existingTx.id).padStart(4, '0'))}`}
+            <i class="fas ${isSellHarta ? 'fa-hand-holding-dollar' : 'fa-pen-to-square'} me-1"></i>${isSellHarta ? `Jual Aset Harta #${escapeHtml(formatRecordId(sellHartaTx.id))} (Sisa ${sellHartaSisaQty} Qty)` : `Edit Transaksi #${escapeHtml(formatRecordId(existingTx.id))}`}
           </span>
           <a href="#/transactions" class="btn btn-sm btn-outline-secondary rounded-pill">
             <i class="fas fa-arrow-left me-1"></i>Kembali
@@ -1391,7 +1392,7 @@ export async function mount(container, params = new URLSearchParams()) {
 
         if (isEdit) {
           await transaksiModel.updateTransaksi(existingTx.id, payload);
-          showAlert(`Transaksi #${String(existingTx.id).padStart(4, '0')} berhasil diperbarui.`, 'success');
+          showAlert(`Transaksi #${formatRecordId(existingTx.id)} berhasil diperbarui.`, 'success');
         } else {
           const now = new Date();
           const pad = (n) => String(n).padStart(2, '0');

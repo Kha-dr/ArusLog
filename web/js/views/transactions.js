@@ -8,7 +8,8 @@ import {
   ensurePdfJs,
   attachDateRangePresets,
   getSessionDateRange,
-  setSessionDateRange
+  setSessionDateRange,
+  formatRecordId
 } from '../utils.js';
 import * as transaksiModel from '../models/transaksi.js';
 import * as rekeningModel from '../models/rekening.js';
@@ -734,7 +735,7 @@ export async function mount(container, params = new URLSearchParams()) {
     currentDialogTx = tx;
     revokeDialogObjectUrls();
 
-    MODAL.querySelector('#dialog-title').textContent = tx.barang || `#${String(tx.id).padStart(4, '0')}`;
+    MODAL.querySelector('#dialog-title').textContent = tx.barang || `#${formatRecordId(tx.id)}`;
     detailCol.innerHTML = '';
     relatedSection.style.display = 'none';
     relatedTbody.innerHTML = '';
@@ -773,7 +774,7 @@ export async function mount(container, params = new URLSearchParams()) {
       const totalIdr = effNom * (Number(tx.kuantitas) || 1);
 
       const pairs = [
-        ['ID', String(tx.id).padStart(4, '0')],
+        ['ID', String(tx.id).length > 6 ? String(tx.id) : String(tx.id).padStart(4, '0')],
         ['Jenis Transaksi', tx.jenis_transaksi],
         ['Barang / Judul', tx.barang || '-'],
         ['Rekening', rekText],
@@ -907,7 +908,7 @@ export async function mount(container, params = new URLSearchParams()) {
           const rowTotal = (Number(m.nominal) || 0) * (Number(m.kuantitas) || 1);
           return /*html*/ `
           <tr class="${isCurrent ? 'fw-semibold' : ''}" data-related-id="${escapeHtml(m.id)}" style="${isCurrent ? 'background: color-mix(in srgb, var(--primary-color) 20%, transparent);' : ''} cursor: pointer;">
-            <td>#${escapeHtml(String(m.id).padStart(4, '0'))}${isCurrent ? ' <span class="badge bg-primary">Saat Ini</span>' : ''}</td>
+            <td>#${escapeHtml(formatRecordId(m.id))}${isCurrent ? ' <span class="badge bg-primary">Saat Ini</span>' : ''}</td>
             <td><span class="badge bg-${color}">${escapeHtml(m.jenis_transaksi)}</span></td>
             <td class="text-start">${escapeHtml(m.barang || '-')}</td>
             <td class="small">${escapeHtml(relRek)}</td>
@@ -1008,7 +1009,8 @@ export async function mount(container, params = new URLSearchParams()) {
         {
           data: 'id',
           width: '5%',
-          render: (val) => escapeHtml(String(val || '').padStart(4, '0'))
+          // Sort/search on the raw ID; only the displayed text is shortened.
+          render: (val, type) => (type === 'display' ? escapeHtml(val ? formatRecordId(val) : '') : val)
         },
         {
           data: 'jenis_transaksi',
@@ -1652,7 +1654,7 @@ export async function mount(container, params = new URLSearchParams()) {
         });
         confirmed = Boolean(result.isConfirmed);
       } else {
-        confirmed = window.confirm(`Hapus transaksi #${String(currentDialogTx.id).padStart(4, '0')}?`);
+        confirmed = window.confirm(`Hapus transaksi #${formatRecordId(currentDialogTx.id)}?`);
       }
 
       if (!confirmed) return;

@@ -1,15 +1,11 @@
 import { db } from '../db/client.js';
+import { newRecordId, nowStamp } from '../db/ids.js';
 
 const TABLE = 'WISHLIST';
 
-const ALLOWED_INSERT_COLUMNS = ['nama', 'harga_estimasi', 'link', 'catatan', 'created_at', 'updated_at'];
+const ALLOWED_INSERT_COLUMNS = ['nama', 'harga_estimasi', 'link', 'catatan', 'created_at'];
 
 const ALLOWED_UPDATE_COLUMNS = ['nama', 'harga_estimasi', 'link', 'catatan'];
-
-function formatLocalDateTime(date = new Date()) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
 
 export async function getById(id) {
   return db.queryOne(`SELECT * FROM ${TABLE} WHERE id = ?`, [id]);
@@ -20,9 +16,9 @@ export async function getAll() {
 }
 
 export async function insertWishlist(data) {
-  const cols = [];
-  const placeholders = [];
-  const bind = [];
+  const cols = ['id', 'updated_at'];
+  const placeholders = ['?', '?'];
+  const bind = [newRecordId(), nowStamp()];
 
   for (const col of ALLOWED_INSERT_COLUMNS) {
     if (Object.hasOwn(data, col) && data[col] !== undefined) {
@@ -32,7 +28,7 @@ export async function insertWishlist(data) {
     }
   }
 
-  if (cols.length === 0) {
+  if (cols.length === 2) {
     throw new Error('No valid columns provided for WISHLIST insert.');
   }
 
@@ -59,7 +55,7 @@ export async function updateWishlist(id, data = {}) {
   }
 
   assignments.push('updated_at = ?');
-  bind.push(formatLocalDateTime());
+  bind.push(nowStamp());
   bind.push(id);
 
   const res = await db.run(`UPDATE ${TABLE} SET ${assignments.join(', ')} WHERE id = ?`, bind);

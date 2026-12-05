@@ -85,17 +85,112 @@ async function persistIfFallback() {
   await saveToIdb(bytes);
 }
 
-function deserializeIntoMemoryDb(bytes) {
+function deserializeIntoMemoryDb(bytes, target = db) {
   const pMem = sqlite3.wasm.allocFromTypedArray(bytes);
   const rc = sqlite3.capi.sqlite3_deserialize(
-    db.pointer,
+    target.pointer,
     'main',
     pMem,
     bytes.byteLength,
     bytes.byteLength,
     sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite3.capi.SQLITE_DESERIALIZE_RESIZEABLE
   );
-  sqlite3.oo1.DB.checkRc(db, rc);
+  sqlite3.oo1.DB.checkRc(target, rc);
+}
+
+/**
+ * Read SYNC_APPLIED from a database file without touching the live DB (e.g. a backup
+ * before restore). Returns null when the file predates SYNC_APPLIED.
+ */
+const MERGE_TABLES = ['REKENING', 'TRANSAKSI', 'WISHLIST'];
+// Cross-device IDs (web/js/db/ids.js) are 13+ digits; anything shorter is a legacy
+// AUTOINCREMENT id that may mean a different row in another copy.
+const MIN_CROSS_DEVICE_ID = 1e12;
+
+function tableColumns(target, table) {
+  return target
+    .exec({ sql: `PRAGMA table_info(${table})`, rowMode: 'object', returnValue: 'resultRows' })
+    .map((col) => col.name);
+}
+
+function hasLegacyIds(target) {
+  return MERGE_TABLES.some(
+    (table) =>
+      target.exec({ sql: `SELECT 1 FROM ${table} WHERE id < ? LIMIT 1`, bind: [MIN_CROSS_DEVICE_ID], returnValue: 'resultRows' })
+        .length > 0
+  );
+}
+
+/**
+ * Merge another copy of the database into this one. IDs are unique across copies, so rows
+ * match by id: rows only in the other copy are added; for rows in both, the newer
+ * `updated_at` wins. A copy can't tell "deleted" from "never had it", so a row deleted on
+ * one side comes back. Copies with legacy short IDs are refused: their ids collide.
+ * @returns {{ added: number, updated: number }}
+ */
+async function handleMergeDb(input) {
+  assertReady();
+  const bytes = validateSqliteBytes(input);
+  const other = new sqlite3.oo1.DB(':memory:');
+  try {
+    deserializeIntoMemoryDb(bytes, other);
+    initSchemaStatements(other); // bring an older copy up to the same columns
+    if (hasLegacyIds(db) || hasLegacyIds(other)) {
+      throw new Error('Data dengan ID lama (pendek) tidak dapat digabung. Konversi ke ID baru terlebih dahulu.');
+    }
+
+    const stats = { added: 0, updated: 0 };
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const table of MERGE_TABLES) {
+        const localCols = new Set(tableColumns(db, table));
+        const cols = tableColumns(other, table).filter((col) => localCols.has(col));
+        const insertSql = `INSERT OR REPLACE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+        const rows = other.exec({ sql: `SELECT ${cols.join(', ')} FROM ${table}`, rowMode: 'object', returnValue: 'resultRows' });
+        for (const row of rows) {
+          const mine = db.exec({
+            sql: `SELECT updated_at FROM ${table} WHERE id = ?`,
+            bind: [row.id],
+            rowMode: 'object',
+            returnValue: 'resultRows'
+          })[0];
+          if (mine && !(String(row.updated_at ?? '') > String(mine.updated_at ?? ''))) continue;
+          db.exec({ sql: insertSql, bind: cols.map((col) => row[col]) });
+          if (mine) stats.updated += 1;
+          else stats.added += 1;
+        }
+      }
+      for (const row of other.exec({ sql: 'SELECT delta_id FROM SYNC_APPLIED', rowMode: 'array', returnValue: 'resultRows' })) {
+        db.exec({ sql: 'INSERT OR IGNORE INTO SYNC_APPLIED (delta_id) VALUES (?)', bind: [row[0]] });
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    await persistIfFallback();
+    return stats;
+  } finally {
+    other.close();
+  }
+}
+
+function handleReadSyncApplied(input) {
+  const bytes = validateSqliteBytes(input);
+  const tmp = new sqlite3.oo1.DB(':memory:');
+  try {
+    deserializeIntoMemoryDb(bytes, tmp);
+    const hasTable = tmp.exec({
+      sql: "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'SYNC_APPLIED'",
+      returnValue: 'resultRows'
+    });
+    if (hasTable.length === 0) return null;
+    return tmp
+      .exec({ sql: 'SELECT delta_id FROM SYNC_APPLIED', rowMode: 'array', returnValue: 'resultRows' })
+      .map((row) => String(row[0]));
+  } finally {
+    tmp.close();
+  }
 }
 
 function ensureDbInfoRow() {
@@ -338,6 +433,12 @@ function handleRpcMessage(port, event) {
         case 'importDb':
           result = await handleImportDb(params[0]);
           break;
+        case 'mergeDb':
+          result = await handleMergeDb(params[0]);
+          break;
+        case 'readSyncApplied':
+          result = handleReadSyncApplied(params[0]);
+          break;
         case 'getStorageMode':
           result = handleGetStorageMode();
           break;
@@ -347,7 +448,7 @@ function handleRpcMessage(port, event) {
 
       port.postMessage({ id, ok: true, result }, transfer);
 
-      if (method === 'run' || method === 'transaction' || method === 'importDb') {
+      if (method === 'run' || method === 'transaction' || method === 'importDb' || method === 'mergeDb') {
         broadcastDbUpdated(port, method);
       }
     } catch (err) {

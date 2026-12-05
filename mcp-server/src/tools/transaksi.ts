@@ -2,6 +2,8 @@ import { type Database, type SqlValue } from 'sql.js';
 import { type DeltaBindValue, type DeltaOp } from '../gdrive.js';
 import {
   formatDBDate,
+  newRecordId,
+  nowStamp,
   queryAll,
   runStmt,
   type McpToolDefinition,
@@ -131,9 +133,9 @@ function buildTransaksiInsertStatement(data: Record<string, unknown>): {
   bind: DeltaBindValue[];
   cols: string[];
 } {
-  const cols: string[] = [];
-  const placeholders: string[] = [];
-  const bind: DeltaBindValue[] = [];
+  const cols: string[] = ['id', 'updated_at'];
+  const placeholders: string[] = ['?', '?'];
+  const bind: DeltaBindValue[] = [newRecordId(), nowStamp()];
 
   for (const col of TRANSAKSI_INSERT_COLUMNS) {
     if (Object.hasOwn(data, col) && data[col] !== undefined) {
@@ -143,7 +145,7 @@ function buildTransaksiInsertStatement(data: Record<string, unknown>): {
     }
   }
 
-  if (cols.length === 0) {
+  if (cols.length === 2) {
     throw new Error('No valid columns provided for TRANSAKSI insert.');
   }
 
@@ -382,6 +384,8 @@ export function executeUpdateTransaksi(db: Database, params: Record<string, unkn
         continue;
       }
 
+      assignments.push('updated_at = ?');
+      bind.push(nowStamp());
       bind.push(normalizeColumnValue('id', id));
       const sql = `UPDATE TRANSAKSI SET ${assignments.join(', ')} WHERE id = ?`;
       const res = runStmt(db, sql, bind);

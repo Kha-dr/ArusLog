@@ -164,21 +164,6 @@ function generateRandomHex4(): string {
     .padStart(4, '0');
 }
 
-function isDeltaAfterOrAtSnapshot(
-  deltaModifiedTime: string | undefined,
-  snapshotModifiedTime: string | null
-): boolean {
-  if (!snapshotModifiedTime || !deltaModifiedTime) {
-    return true;
-  }
-  const deltaMs = Date.parse(deltaModifiedTime);
-  const snapMs = Date.parse(snapshotModifiedTime);
-  if (!Number.isNaN(deltaMs) && !Number.isNaN(snapMs)) {
-    return deltaMs >= snapMs;
-  }
-  return deltaModifiedTime >= snapshotModifiedTime;
-}
-
 export async function findAppDataFile(
   accessToken: string,
   name: string = DRIVE_DB_FILENAME
@@ -378,9 +363,11 @@ export async function loadSqliteWithDeltas(
     listDeltaFiles(accessToken)
   ]);
 
-  const relevantFiles = snapshot.fileId
-    ? allDeltaFiles.filter((f) => isDeltaAfterOrAtSnapshot(f.modifiedTime, snapshot.modifiedTime))
-    : allDeltaFiles;
+  // Every delta still on Drive is applied. Compaction deletes exactly the deltas it folded
+  // into the snapshot, so a remaining delta is not in the snapshot (or, if a delete failed,
+  // replays harmlessly). Filtering by modifiedTime instead dropped deltas uploaded during
+  // a compaction.
+  const relevantFiles = allDeltaFiles;
 
   const deltas = await Promise.all(
     relevantFiles.map(async (file): Promise<LoadedDelta> => {
