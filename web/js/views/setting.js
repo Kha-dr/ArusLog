@@ -443,7 +443,15 @@ async function handleRestoreSqlite(event) {
   }
 }
 
+function isNativeWebMcpSupported() {
+  return Boolean(
+    (typeof document !== 'undefined' && document.modelContext) ||
+      (typeof navigator !== 'undefined' && navigator.modelContext)
+  );
+}
+
 function buildHtml() {
+  const webMcpActive = isNativeWebMcpSupported();
   return /*html*/ `
     <div class="container py-3 pb-5">
       <div class="row g-3 justify-content-center">
@@ -473,6 +481,26 @@ function buildHtml() {
                   <div class="d-flex justify-content-between align-items-center small">
                     <span class="text-muted">Mode Penyimpanan</span>
                     <span id="db-storage-mode" class="badge bg-body-secondary text-body border">-</span>
+                  </div>
+                  <div class="d-flex flex-column gap-1">
+                    <div class="d-flex justify-content-between align-items-center gap-2 small">
+                      <span class="text-muted">WebMCP Browser</span>
+                      <div class="d-flex align-items-center gap-2">
+                        <span id="db-webmcp-status" class="badge ${webMcpActive ? 'text-bg-success' : 'bg-body-secondary text-body border'}">${webMcpActive ? 'WebMCP Aktif' : 'Belum Aktif'}</span>
+                        ${
+                          webMcpActive
+                            ? ''
+                            : '<button type="button" id="btn-webmcp-help" class="btn btn-link btn-sm p-0 text-decoration-none" style="color: var(--primary-color); font-size: 0.85rem;">Cara Aktifkan</button>'
+                        }
+                      </div>
+                    </div>
+                    <div class="small text-muted">
+                      ${
+                        webMcpActive
+                          ? 'Buka sidebar Gemini / AI browser kamu untuk langsung mencatat atau menganalisis transaksi.'
+                          : 'Aktifkan flag WebMCP di Chrome/Edge terbaru agar asisten AI browser bisa langsung memakai tool ArusLog.'
+                      }
+                    </div>
                   </div>
                   <div>
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
@@ -721,6 +749,40 @@ export async function mount(container, _params) {
     } catch {
       showAlert('Gagal menyalin otomatis. Izinkan akses clipboard di browser.', 'warning');
     }
+  });
+  $('#btn-webmcp-help')?.addEventListener('click', async () => {
+    const flagUrl = 'chrome://flags/#enable-webmcp-testing';
+    if (typeof window.Swal !== 'undefined') {
+      const res = await window.Swal.fire({
+        title: 'Aktifkan WebMCP di Browser',
+        icon: 'info',
+        html: /*html*/ `
+          <div class="text-start small lh-base">
+            <p class="mb-2">WebMCP memungkinkan asisten AI bawaan browser (seperti Gemini in Chrome) langsung memanggil tool ArusLog di tab ini tanpa setup server.</p>
+            <ol class="ps-3 mb-2">
+              <li>Gunakan Chrome / Edge terbaru (Chromium 146+ / Canary).</li>
+              <li>Buka <code>${flagUrl}</code> di address bar.</li>
+              <li>Ubah menjadi <strong>Enabled</strong> lalu restart browser.</li>
+              <li>Buka kembali ArusLog dan buka sidebar AI browser kamu.</li>
+            </ol>
+            <p class="text-muted mb-0">Atau gunakan <strong>Remote MCP</strong> jika memakai Claude / Gemini Web.</p>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Salin Link Flag',
+        cancelButtonText: 'Tutup'
+      });
+      if (res.isConfirmed) {
+        try {
+          await navigator.clipboard.writeText(flagUrl);
+          showAlert('Link flag disalin. Tempel di address bar Chrome/Edge.', 'success');
+        } catch {
+          showAlert(`Salin manual: ${flagUrl}`, 'info');
+        }
+      }
+      return;
+    }
+    showAlert(`Buka ${flagUrl} di Chrome/Edge lalu aktifkan dan restart browser.`, 'info');
   });
   const refreshAttCacheUi = async () => {
     const countEl = $('#db-att-cache-count');
