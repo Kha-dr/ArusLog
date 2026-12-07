@@ -23,6 +23,8 @@ Stateless MCP server (`POST /mcp`) for **Claude Web**, **Gemini Web**, and **Clo
 
 ### Cloudflare Workers
 
+`wrangler.toml` bundles `../web` via `[assets]`, so a single Worker deployment serves both the PWA (`/`, `/privacy.html`) and the MCP / Auth Relay endpoints on the same domain. Static asset requests on Workers Static Assets do not consume your daily Worker invocation quota.
+
 ```bash
 cd mcp-server
 npm install
@@ -90,6 +92,18 @@ Or run directly with Bun: `npm run start:docker`.
 
 - Login requests `access_type=offline`, so your MCP client or Cloudflare MCP Portal gets a refresh token and renews expired 1-hour access tokens automatically.
 - Keep your Google OAuth consent screen **In production** (verification isn't required for personal use) to avoid Google's 7-day Testing token expiry.
+
+## 4. Cloudflare Production Hardening (Optional)
+
+If you host both the PWA and `mcp-server` on the same Cloudflare custom domain and connect via **Cloudflare MCP Portal**:
+
+- **Keep PWA public:** Leave `/` and static assets open so users and Google OAuth branding verification can access them.
+- **Lock `/mcp` backend to Cloudflare AI Controls (WAF Custom Rule):** Do **not** wrap `/mcp`, `/.well-known/*`, `/oauth/register`, or `/oauth/token` in a Cloudflare Access login wall (it causes `302` redirects that break AI Controls sync). Instead, block public access at the WAF edge unless `ip.src.asnum eq 13335` (Cloudflare's network), and protect your **MCP Portal** (`mcp.<your-domain>`) with Cloudflare Access.
+- **Lock `/web-auth/*` & `/health` with Cloudflare Access (`self_hosted`, `session_duration: 720h`):** Because the PWA and `/web-auth/*` share the same origin, `CF_Authorization` works as a first-party cookie. Saving your server URL in **Pengaturan** automatically redirects through `/web-auth/login?next=/#/setting` when Access login is needed. *(Make sure any reusable Access policy does not override the app's `session_duration` with a shorter value.)*
+- **Edge anti-bot & quota protection (Free plan):**
+  - Enable **Bot Fight Mode** (`Security → Bots`).
+  - Add a **Rate Limiting Rule** (`20 requests / 10 seconds` per IP → `Block`) matching `/mcp*`, `/oauth*`, `/web-auth*`, and `/health`.
+  - Add a **WAF Custom Rule** blocking common scanner probes (`/.env*`, `/.git*`, `/wp-*`, `/xmlrpc.php`, `*.php`).
 
 ## Local Development
 
