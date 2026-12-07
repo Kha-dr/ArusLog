@@ -608,11 +608,24 @@ export async function mount(container, _params) {
         let syncedClientId = '';
         try {
           const resp = await fetch(`${val}/web-auth/config`, {
+            credentials: 'include',
+            redirect: 'manual',
             signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined
           });
-          if (resp.status === 401 || resp.status === 403) {
+          const needsAccessLogin =
+            resp.type === 'opaqueredirect' ||
+            resp.status === 401 ||
+            resp.status === 403 ||
+            (resp.status >= 300 && resp.status < 400);
+          if (needsAccessLogin) {
+            const isSameOrigin = new URL(val).origin === window.location.origin;
+            if (isSameOrigin) {
+              setAuthRelayUrl(val);
+              window.location.href = `${val}/web-auth/login?next=${encodeURIComponent('/#/setting')}`;
+              return;
+            }
             showAlert(
-              `MCP Server memblokir akses /web-auth/config (${resp.status}). Periksa kebijakan Cloudflare Access pada URL tersebut.`,
+              `MCP Server memblokir akses /web-auth/config (${resp.status || 'Access Redirect'}). Periksa kebijakan Cloudflare Access pada URL tersebut.`,
               'error'
             );
             return;
