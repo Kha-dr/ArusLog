@@ -1035,7 +1035,10 @@ export async function mount(container, params = new URLSearchParams()) {
         {
           data: 'barang',
           title: 'Barang / Jasa',
-          render: (data, _type, row) => {
+          render: (data, type, row) => {
+            if (type === 'filter' || type === 'search') {
+              return [data, row.relasi_transaksi ? `trx.${row.relasi_transaksi}` : ''].filter(Boolean).join(' ');
+            }
             const hartaBadge = row.harta ? '<span class="badge rounded-pill bg-danger ms-1">Properti</span>' : '';
             const penyusutanVal = Number(row.penyusutan_bunga) || 0;
             const bunga =
@@ -1072,6 +1075,11 @@ export async function mount(container, params = new URLSearchParams()) {
             const dep = computeRowDepreciation(row);
             const effNominal = dep ? dep.unitNow : Number(val) || 0;
             if (type === 'sort' || type === 'type') return effNominal;
+            if (type === 'filter' || type === 'search') {
+              return [effNominal, effNominal.toLocaleString('id-ID'), row.mata_uang ? row.nominal_asing : '']
+                .filter((v) => v !== '' && v !== null && v !== undefined)
+                .join(' ');
+            }
             const nomIdr = effNominal.toLocaleString('id-ID');
             if (row.mata_uang && row.mata_uang.length > 0) {
               const nomAsing = Number(row.nominal_asing || 0).toLocaleString('id-ID');
@@ -1091,6 +1099,9 @@ export async function mount(container, params = new URLSearchParams()) {
             const effNominal = dep ? dep.unitNow : Number(row.nominal) || 0;
             const totalIdr = effNominal * qty;
             if (type === 'sort' || type === 'type') return totalIdr;
+            if (type === 'filter' || type === 'search') {
+              return `${totalIdr} ${totalIdr.toLocaleString('id-ID')}`;
+            }
             const textColor = {
               Pengeluaran: 'danger',
               Pemasukan: 'success',
@@ -1119,7 +1130,10 @@ export async function mount(container, params = new URLSearchParams()) {
         },
         {
           data: 'kelompok',
-          render: (val) => (val ? escapeHtml(val) : '<span class="text-muted">-</span>')
+          render: (val, type) => {
+            if (type === 'filter' || type === 'search') return String(val || '');
+            return val ? escapeHtml(val) : '<span class="text-muted">-</span>';
+          }
         },
         {
           data: 'tanggal',
@@ -1131,7 +1145,10 @@ export async function mount(container, params = new URLSearchParams()) {
         {
           data: 'keterangan',
           orderable: false,
-          render: (val, _t, row) => {
+          render: (val, type, row) => {
+            if (type === 'filter' || type === 'search') {
+              return [val, row.review, row.attachment === 'uploading' ? 'Perlu struk' : ''].filter(Boolean).join(' ');
+            }
             const attachments = parseAttachmentList(row.attachment);
             const attachBadge =
               row.attachment === 'uploading'
@@ -1261,7 +1278,7 @@ export async function mount(container, params = new URLSearchParams()) {
       if (!filterRekeningId) {
         [accounts, rows, cashFlowRows] = await Promise.all([
           rekeningModel.getAll(),
-          transaksiModel.filter({ startDate, endDate, limit: 500 }),
+          transaksiModel.filter({ startDate, endDate, limit: null }),
           transaksiModel.cashFlowGraph(startDate, endDate)
         ]);
         hartaSaldoRow = null;
@@ -1279,7 +1296,7 @@ export async function mount(container, params = new URLSearchParams()) {
             startDate: effStart,
             endDate: effEnd,
             rekening: filterRekeningId,
-            limit: 500
+            limit: null
           }),
           isHartaAccount
             ? Promise.resolve([])

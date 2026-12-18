@@ -592,7 +592,7 @@ ATURAN PINDAH BUKU:
               nominal: {
                 type: 'number',
                 description:
-                  'Jumlah Per Kuantitas dalam Rupiah. Untuk selisih kurs: isi selisih nilainya di sini, set nominal_asing = 0.'
+                  'Jumlah Per Kuantitas dalam Rupiah (mendukung angka desimal tanpa batas digit, misal 12500.5). Untuk selisih kurs: isi selisih nilainya di sini, set nominal_asing = 0.'
               },
               nominal_asing: {
                 anyOf: [{ type: 'number' }, { type: 'null' }],
@@ -779,7 +779,7 @@ ATURAN PENTING:
                 description:
                   'ID Rekening tujuan. WAJIB panggil get_rekening ulang dan pakai hasil terbaru bila mengubah field ini — jangan pakai ID dari ingatan.'
               },
-              nominal: { type: 'number', description: 'Jumlah dalam Rupiah.' },
+              nominal: { type: 'number', description: 'Jumlah dalam Rupiah (mendukung angka desimal tanpa batas digit).' },
               nominal_asing: {
                 anyOf: [{ type: 'number' }, { type: 'null' }],
                 description: 'Wajib diisi jika mata uang asing (Emas/USD).'

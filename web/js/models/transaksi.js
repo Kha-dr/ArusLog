@@ -260,9 +260,13 @@ export async function filter({
   }
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
-  const parsedLimit = Number.parseInt(limit, 10);
-  const safeLimit = Math.max(1, Math.min(Number.isNaN(parsedLimit) ? 100 : parsedLimit, 500));
-  params.push(safeLimit);
+  let limitSql = '';
+  if (limit !== null && limit !== undefined) {
+    const parsedLimit = Number.parseInt(limit, 10);
+    const safeLimit = Math.max(1, Math.min(Number.isNaN(parsedLimit) ? 100 : parsedLimit, 500));
+    limitSql = 'LIMIT ?';
+    params.push(safeLimit);
+  }
 
   return db.queryAll(
     `SELECT
@@ -279,7 +283,7 @@ export async function filter({
     LEFT JOIN REKENING rm ON t.rekening_masuk = rm.id
     ${whereSql}
     ORDER BY t.tanggal DESC, t.id DESC
-    LIMIT ?`,
+    ${limitSql}`,
     params
   );
 }

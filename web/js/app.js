@@ -215,7 +215,9 @@ async function renderCurrentRoute(isInitial = false) {
   const parsedHash = parseHash();
   const configured = await refreshStorageConfigured();
   const allowSetting = parsedHash.path === '/setting' && sessionStorage.getItem('aruslog_allow_setting') === '1';
-  if (!configured && parsedHash.path !== '/onboarding' && !allowSetting) {
+  const isStandalone = parsedHash.path === '/attachment';
+  document.body.classList.toggle('standalone-view', isStandalone);
+  if (!configured && parsedHash.path !== '/onboarding' && !isStandalone && !allowSetting) {
     clearSheetDismissedInSession(false);
     if (window.location.hash !== '#/onboarding') {
       window.location.replace('#/onboarding');
@@ -224,7 +226,7 @@ async function renderCurrentRoute(isInitial = false) {
   }
   if (parsedHash.path === '/onboarding') {
     clearSheetDismissedInSession(false);
-  } else {
+  } else if (!isStandalone) {
     sessionStorage.setItem(SESSION_ROUTE_KEY, parsedHash.path);
     if (!isInitial || isSheetDismissedInSession()) {
       closeSheet(true);
