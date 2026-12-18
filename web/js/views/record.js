@@ -1124,7 +1124,7 @@ export async function mount(container, params = new URLSearchParams()) {
     { signal }
   );
 
-  if (!isEdit && !isSellHarta) {
+  if (!isEdit && !isSellHarta && !window.matchMedia('(max-width: 767.98px)').matches) {
     requestAnimationFrame(() => FORM.barang?.focus());
   }
 

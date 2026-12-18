@@ -80,6 +80,13 @@
   <link rel="stylesheet" type="text/css" href="./assets/css/style.css" />
 
   <style>
+    body.standalone-view header,
+    body.standalone-view #pwa-install-banner,
+    body.standalone-view #app-view + div,
+    body.standalone-view nav.container-full {
+      display: none !important;
+    }
+
     /* Disable the browser's pull-to-reload; pull-refresh.js syncs data instead. */
     html,
     body {
@@ -501,7 +508,9 @@
     <div class="col"></div>
   </nav>
   <script>
-    if (
+    if (location.hash && location.hash.startsWith('#/attachment')) {
+      document.body.classList.add('standalone-view');
+    } else if (
       sessionStorage.getItem('aruslog_sheet_dismissed') === '1' &&
       location.hash &&
       !location.hash.startsWith('#/onboarding')

@@ -98,7 +98,8 @@ Examples (to keep this unambiguous):
 === NOMINAL & DISCOUNT RULES ===
 
 - nominal = price PER UNIT (not total). System multiplies by quantity automatically.
-- Discount at receipt total → distribute PRORATA across all items; round remainder into last/smallest item.
+- nominal (as well as nominal_asing, kuantitas, and penyusutan_bunga) supports decimal numbers without any decimal-place limit (e.g. 12500.5, 10.25, or exact prorated values). Do NOT round to integers when exact/prorated values have decimals.
+- Discount at receipt total → distribute PRORATA across all items using exact decimal values (no rounding needed).
 - Discount per item → record net price directly.
 - Cashback → DO NOT record (ignore).
 - Tips → MERGE into main transaction nominal (not separate).
