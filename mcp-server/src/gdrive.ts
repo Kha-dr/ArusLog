@@ -1,10 +1,15 @@
 const DRIVE_DB_FILENAME = 'aruslog.sqlite';
 const DRIVE_FILES_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
+const DRIVE_BATCH_API = 'https://www.googleapis.com/batch/drive/v3';
 const SQLITE_MIME_TYPE = 'application/x-sqlite3';
 const JSON_MIME_TYPE = 'application/json';
 
-export const COMPACT_THRESHOLD = 50;
+// Keep well below Cloudflare Workers' 50-subrequest limit per invocation:
+// load (3 + N) + compact (1 snapshot PATCH + 1 batch DELETE) <= 50.
+export const COMPACT_THRESHOLD = 20;
+export const MAX_DELTAS_PER_INVOCATION = 35;
+const DRIVE_BATCH_LIMIT = 100;
 
 export interface DriveFileMeta {
   id: string;
@@ -67,6 +72,9 @@ export interface LoadedDelta {
 export interface LoadedSqliteWithDeltas {
   snapshot: LoadedDriveSqlite;
   deltas: LoadedDelta[];
+  /** True when Drive held more deltas than MAX_DELTAS_PER_INVOCATION and only the oldest chunk was loaded. */
+  hasMoreDeltas: boolean;
+  totalDeltaCount: number;
 }
 
 export class UnauthorizedError extends Error {
@@ -313,6 +321,41 @@ export async function deleteAppDataFile(accessToken: string, fileId: string): Pr
   });
 }
 
+/**
+ * Delete up to 100 Drive files per HTTP request using the Google Drive v3 Batch API.
+ * Keeps compaction within Cloudflare Workers' 50-subrequest limit.
+ */
+export async function batchDeleteAppDataFiles(accessToken: string, fileIds: string[]): Promise<void> {
+  if (fileIds.length === 0) return;
+
+  for (let i = 0; i < fileIds.length; i += DRIVE_BATCH_LIMIT) {
+    const chunk = fileIds.slice(i, i + DRIVE_BATCH_LIMIT);
+    const randomSuffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const boundary = `batch_aruslog_${randomSuffix}`;
+
+    const body =
+      chunk
+        .map(
+          (fileId) =>
+            `--${boundary}\r\n` +
+            'Content-Type: application/http\r\n\r\n' +
+            `DELETE /drive/v3/files/${encodeURIComponent(fileId)}\r\n\r\n`
+        )
+        .join('') + `--${boundary}--\r\n`;
+
+    await driveFetch(DRIVE_BATCH_API, accessToken, {
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/mixed; boundary=${boundary}`
+      },
+      body
+    });
+  }
+}
+
 export async function uploadDeltaFile(
   accessToken: string,
   ops: DeltaOp[]
@@ -360,7 +403,8 @@ export async function uploadDeltaFile(
 }
 
 export async function loadSqliteWithDeltas(
-  accessToken: string
+  accessToken: string,
+  maxDeltas: number = MAX_DELTAS_PER_INVOCATION
 ): Promise<LoadedSqliteWithDeltas> {
   const [snapshot, allDeltaFiles] = await Promise.all([
     loadSqliteFromDrive(accessToken),
@@ -369,9 +413,9 @@ export async function loadSqliteWithDeltas(
 
   // Every delta still on Drive is applied. Compaction deletes exactly the deltas it folded
   // into the snapshot, so a remaining delta is not in the snapshot (or, if a delete failed,
-  // replays harmlessly). Filtering by modifiedTime instead dropped deltas uploaded during
-  // a compaction.
-  const relevantFiles = allDeltaFiles;
+  // replays harmlessly). Cap per invocation so Workers stay under the 50-subrequest limit.
+  const hasMoreDeltas = allDeltaFiles.length > maxDeltas;
+  const relevantFiles = hasMoreDeltas ? allDeltaFiles.slice(0, maxDeltas) : allDeltaFiles;
 
   const deltas = await Promise.all(
     relevantFiles.map(async (file): Promise<LoadedDelta> => {
@@ -389,7 +433,9 @@ export async function loadSqliteWithDeltas(
 
   return {
     snapshot,
-    deltas
+    deltas,
+    hasMoreDeltas,
+    totalDeltaCount: allDeltaFiles.length
   };
 }
 
@@ -427,9 +473,11 @@ export async function compactSnapshotToDrive(
   const saved = (await response.json()) as { id: string; modifiedTime?: string };
 
   if (deltaFileIds.length > 0) {
-    await Promise.allSettled(
-      deltaFileIds.map((fileId) => deleteAppDataFile(accessToken, fileId))
-    );
+    try {
+      await batchDeleteAppDataFiles(accessToken, deltaFileIds);
+    } catch {
+      // Best-effort cleanup: snapshot already contains these deltas via SYNC_APPLIED.
+    }
   }
 
   return {

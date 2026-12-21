@@ -111,3 +111,58 @@ test('rows waiting for a receipt get an upload link; others do not', async () =>
   addUploadLinks(db, 'get_transaksi', list, 'https://arl.example');
   assert.deepEqual(list.data.filter((r) => r.upload_url).map((r) => r.barang), ['Laptop']);
 });
+
+test('batchDeleteAppDataFiles deletes multiple files in a single Drive batch subrequest', async () => {
+  const { batchDeleteAppDataFiles } = await import('../.test-dist/gdrive.js');
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return new Response('--batch\r\n--batch--', { status: 200 });
+  };
+  try {
+    await batchDeleteAppDataFiles('tok', ['id-1', 'id-2', 'id-3']);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://www.googleapis.com/batch/drive/v3');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.match(calls[0].init.body, /DELETE \/drive\/v3\/files\/id-1/);
+  assert.match(calls[0].init.body, /DELETE \/drive\/v3\/files\/id-2/);
+  assert.match(calls[0].init.body, /DELETE \/drive\/v3\/files\/id-3/);
+});
+
+test('loadSqliteWithDeltas caps per-invocation downloads and flags hasMoreDeltas', async () => {
+  const { loadSqliteWithDeltas } = await import('../.test-dist/gdrive.js');
+  const origFetch = globalThis.fetch;
+  let downloadedDeltas = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('aruslog.sqlite')) {
+      return new Response(JSON.stringify({ files: [] }), { status: 200 });
+    }
+    if (u.includes("delta_'") || u.includes('delta_')) {
+      const files = Array.from({ length: 5 }, (_, i) => ({
+        id: `d${i}`,
+        name: `delta_20261221T00000${i}Z_000${i}.json`,
+        modifiedTime: `2026-12-21T00:00:0${i}.000Z`
+      }));
+      return new Response(JSON.stringify({ files }), { status: 200 });
+    }
+    downloadedDeltas += 1;
+    return new Response(
+      JSON.stringify({ v: 1, id: `id-${downloadedDeltas}`, ts: '2026-12-21T00:00:00Z', ops: [] }),
+      { status: 200 }
+    );
+  };
+  try {
+    const res = await loadSqliteWithDeltas('tok', 3);
+    assert.equal(res.deltas.length, 3);
+    assert.equal(res.hasMoreDeltas, true);
+    assert.equal(res.totalDeltaCount, 5);
+    assert.equal(downloadedDeltas, 3);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

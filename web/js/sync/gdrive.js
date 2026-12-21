@@ -18,7 +18,7 @@ const STORAGE_KEY_ATTACHMENT_CACHE = 'aruslog_attachment_cache_v1';
 const SESSION_KEY_TOKEN = 'aruslog_drive_access_token';
 const SESSION_KEY_EXPIRES_AT = 'aruslog_drive_token_expires_at';
 
-const COMPACT_THRESHOLD = 50;
+const COMPACT_THRESHOLD = 20;
 // Short: only batches a burst of writes (e.g. a multi-row save) into one delta upload.
 const AUTO_SAVE_DEBOUNCE_MS = 150;
 const TOKEN_REFRESH_BUFFER_MS = 15000;

@@ -71,6 +71,20 @@ export async function callMcpTool(
     initSchemaStatements(db);
     replayDeltas(db, loaded.deltas, loaded.snapshot.modifiedTime);
 
+    // Self-heal if Drive accumulated more deltas than fit in one Worker invocation:
+    // compact this oldest chunk first (1 PATCH + 1 batch DELETE), then ask client to retry.
+    if (loaded.hasMoreDeltas) {
+      await compactSnapshotToDrive(
+        accessToken,
+        db.export(),
+        loaded.snapshot.fileId,
+        loaded.deltas.map((d) => d.fileId)
+      );
+      throw new Error(
+        `Compacted ${loaded.deltas.length} of ${loaded.totalDeltaCount} pending sync deltas on Drive. Please retry your request.`
+      );
+    }
+
     let result: unknown;
     let ops: DeltaOp[] = [];
     switch (toolName) {
@@ -134,18 +148,26 @@ export async function callMcpTool(
       (result as { success?: boolean }).success === true &&
       ops.length > 0
     ) {
-      const uploadedDelta = await uploadDeltaFile(accessToken, ops);
-      // Record our own delta so a compacted snapshot knows it already contains it.
-      markDeltaApplied(db, uploadedDelta.payload.id);
       if (loaded.deltas.length + 1 >= COMPACT_THRESHOLD) {
-        const deltaFileIds = [...loaded.deltas.map((d) => d.fileId), uploadedDelta.fileId];
+        // Fold the new ops directly into the compacted snapshot (saves 1 delta upload + delete).
         await compactSnapshotToDrive(
           accessToken,
           db.export(),
           loaded.snapshot.fileId,
-          deltaFileIds
+          loaded.deltas.map((d) => d.fileId)
         );
+      } else {
+        const uploadedDelta = await uploadDeltaFile(accessToken, ops);
+        markDeltaApplied(db, uploadedDelta.payload.id);
       }
+    } else if (loaded.deltas.length >= COMPACT_THRESHOLD) {
+      // Keep Drive delta count low even during read-only sessions.
+      await compactSnapshotToDrive(
+        accessToken,
+        db.export(),
+        loaded.snapshot.fileId,
+        loaded.deltas.map((d) => d.fileId)
+      ).catch(() => {});
     }
 
     return result;
