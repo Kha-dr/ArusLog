@@ -1,6 +1,7 @@
-const CACHE_VERSION = 'aruslog-pwa-dev';
+const CACHE_VERSION = 'aruslog-pwa-v2';
 const SHARED_FILES_CACHE = 'shared-files';
 const IS_LOCAL_DEV = self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
+const CODE_ASSET_RE = /\.(?:js|css|html)$/i;
 
 const PRECACHE_URLS = [
   './',
@@ -44,7 +45,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => cache.addAll(PRECACHE_URLS.map((u) => new Request(u, { cache: 'reload' }))))
       .catch((error) => {
         console.error('Failed to precache:', error);
       })
@@ -155,14 +156,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets: network-first on localhost, cache-first with background refresh in production
+  // Same-origin static assets:
+  // - JS/CSS/HTML (and localhost): network-first with ETag revalidation (`cache: 'no-cache'`) so
+  //   installed PWAs always pick up new deploys without requiring a manual CACHE_VERSION bump,
+  //   falling back to cache when offline.
+  // - Other static assets (icons/images/fonts): cache-first with background refresh.
   if (url.origin === self.location.origin) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_VERSION);
         const cachedResponse = await cache.match(request);
+        const isCodeAsset = CODE_ASSET_RE.test(url.pathname);
 
-        const networkFetch = fetch(request)
+        const networkFetch = fetch(request, isCodeAsset ? { cache: 'no-cache' } : undefined)
           .then((networkResponse) => {
             if (networkResponse && networkResponse.ok) {
               const cacheControl = networkResponse.headers.get('Cache-Control') || '';
@@ -174,7 +180,7 @@ self.addEventListener('fetch', (event) => {
           })
           .catch(() => null);
 
-        if (IS_LOCAL_DEV) {
+        if (IS_LOCAL_DEV || isCodeAsset) {
           const networkResponse = await networkFetch;
           return networkResponse || cachedResponse || Response.error();
         }

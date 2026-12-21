@@ -277,8 +277,24 @@ async function renderCurrentRoute(isInitial = false) {
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    const registration = await navigator.serviceWorker.register('./sw.js');
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      // Avoid interrupting active typing on the record form; it will pick up fresh code on next open.
+      if (currentRoutePath === '/record' && document.activeElement?.matches?.('input, textarea, select')) return;
+      reloading = true;
+      window.location.reload();
+    });
+
+    const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
     console.log('Service Worker registered with scope:', registration.scope);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        registration.update().catch(() => {});
+      }
+    });
   } catch (error) {
     console.error('Service Worker registration failed:', error);
   }
