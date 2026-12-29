@@ -527,6 +527,9 @@ ATURAN BISNIS PENTING DARI SYSTEM PROMPT (aruslog://system_prompt):
   - Diskon total di akhir struk: bagi PRORATA ke setiap item secara proporsional.
   - Diskon per item: catat harga NETTO.
   - Cashback: JANGAN dicatat (abaikan). Tips: Gabungkan ke nominal transaksi utama.
+  - Biaya admin transaksi/layanan/transfer/topup:
+    * Pada Pengeluaran: GABUNGKAN ke nominal transaksi utama (JANGAN dipisah barisnya dan JANGAN gunakan kelompok "Admin Rekening" — kelompok itu khusus biaya admin bulanan rekening bank). Untuk struk multi-item (terutama jika ada diskon + biaya admin/layanan sekaligus), bagi penyesuaian bersih (\`- diskon + biaya admin/layanan\`) secara PRORATA ke semua item memakai desimal eksak: \`item_final_total = item_subtotal × (grand_total_paid / sum_of_item_subtotals)\`, lalu \`nominal = item_final_total / qty\`.
+    * Pada Pindah Buku (transfer/topup/tarik tunai): PISAHKAN ke baris Pengeluaran dari rekening_sumber dengan relasi_transaksi ke baris Pindah Buku (misal "#1") agar saldo rekening penerima tidak ikut bertambah. Kelompok baris biaya admin mengikuti kelompok baris Pindah Buku induknya (misal Pindah Buku "Topup" → biaya admin juga kelompok "Topup", bukan "Admin Rekening").
 6. RUTIN vs NON-RUTIN (Urutan prioritas strictly):
   1. Kelompok bernilai NULL (belanja barang tidak biasa / insidentil) → FALSE (wajib: pengeluaran rutin harus memiliki kelompok; tanpa kelompok berarti non-rutin).
   2. Event / Perjadin / Mudik → FALSE (selalu).

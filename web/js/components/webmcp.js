@@ -61,7 +61,7 @@ Known fixed kelompok — use these exactly (spelling matters):
 - Kirim Keluarga    → transfers/payments for family
 - Cukur             → haircut
 - Olahraga          → gym, swimming pool
-- Admin Rekening    → bank admin fees
+- Admin Rekening    → monthly bank account admin fees ONLY (NOT per-transaction/transfer/topup admin fees)
 - Balancing Saldo   → balance adjustment entries
 - Uang Darurat      → emergency fund
 - Pajak             → PBB, taxes
@@ -108,6 +108,10 @@ Examples (to keep this unambiguous):
 - Discount per item → record net price directly.
 - Cashback → DO NOT record (ignore).
 - Tips → MERGE into main transaction nominal (not separate).
+- Transaction / Service / Admin Fees (biaya admin transaksi/layanan/transfer/topup):
+  * On a **Pengeluaran** (purchase/payment/order) → **MERGE** the transaction admin/service fee into the main transaction nominal. Do NOT recap it as a separate row, and do NOT put it under \`Admin Rekening\` (\`Admin Rekening\` is ONLY for monthly bank account admin fees). On a **multi-item receipt** (especially with both discount and admin/service fee), distribute the net receipt-level adjustment (\`- discount + admin/service fee\`) **PRORATA** across all items using exact decimal values: \`item_final_total = item_subtotal × (grand_total_paid / sum_of_item_subtotals)\`, then \`nominal = item_final_total / qty\`.
+  * On a **Pindah Buku** (transfer, e-wallet topup, cash withdrawal) → **SEPARATE** the admin fee into a linked **Pengeluaran** row from the **source account** (\`rekening_sumber\`), linked via \`relasi_transaksi\` (e.g. \`"#1"\`). Do NOT include the admin fee in the \`Pindah Buku\` nominal, otherwise the fee would be wrongly added to the recipient account balance.
+  * **Conditional kelompok for separated Pindah Buku admin fee:** Use the **same \`kelompok\` as the parent \`Pindah Buku\`** (e.g. if the \`Pindah Buku\` is \`Topup\` with an admin fee, the fee row also uses \`kelompok: "Topup"\` — NOT \`Admin Rekening\`). Keep \`rutin\` consistent with the parent row/rules.
 
 === ASSET (HARTA) RULES ===
 
